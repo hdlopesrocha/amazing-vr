@@ -52,7 +52,7 @@ For future releases, `https://github.com/hdlopesrocha/amazing-vr/releases/latest
 - `./scripts/publish_release.sh` → `assembleRelease` + `bundleRelease` succeeded; `apksigner verify --verbose --print-certs` → Verifies (v2); `zipalign -c 4` → OK; manifest not debuggable; version 1.0.0 (1); SDK 28/35.
 - APK contains exactly the 28 expected shader binaries from `app/src/main/assets/shaders` with matching hashes (no stale `post.frag.spv` / `stage.frag.spv`).
 - Runtime: installed the signed release APK on an Android 15 x86_64 emulator (SwiftShader Vulkan 1.3, 2400×1080); launched `com.amazingvr.microdose/.MainActivity`; all 17 effects cycled with matching `effect -> N` logs and no crash; VR stereo mode rebuilt the stereo target and rendered (`mode=1`); package verified non-debuggable (`run-as` rejected).
-- GitHub Release assets (`amazing-v1.0.0.apk`, `amazing-latest.apk`, `amazing-v1.0.0.aab`, `SHA256SUMS`) are published by `.github/workflows/release.yml` on tag `v1.0.0`; the Vue site is built and deployed to GitHub Pages / `gh-pages` by `.github/workflows/pages.yml`.
+- GitHub Release assets (`amazing-v1.0.0.apk`, `amazing-latest.apk`, `amazing-v1.0.0.aab`, `SHA256SUMS`, `RELEASE_NOTES.md`) are published by `.github/workflows/release.yml` on tag `v1.0.0`; the Vue site is built and pushed to `gh-pages` by `.github/workflows/pages.yml` and served by GitHub Pages at https://hdlopesrocha.github.io/amazing-vr/.
 - Note: low FPS observed on the emulator is SwiftShader CPU rasterisation at 2400×1080; physical Vulkan GPUs use native rasterisation and higher internal resolution tiers.
 
 ## Install

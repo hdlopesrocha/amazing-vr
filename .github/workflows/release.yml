@@ -48,6 +48,7 @@ jobs:
             releases/amazing-latest.apk
             releases/amazing-v${{ steps.ver.outputs.version }}.aab
             releases/SHA256SUMS
+            releases/RELEASE_NOTES.md
           fail_on_unmatched_files: true
           make_latest: true
           overwrite_files: true

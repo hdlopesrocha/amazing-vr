@@ -57,7 +57,7 @@ git push origin master --tags
 ```
 
 - Pushing tag `v*` triggers **`.github/workflows/release.yml` (Release APK)**, which verifies the staged assets and creates/updates the GitHub Release with `amazing-v1.0.0.apk`, `amazing-latest.apk`, `amazing-v1.0.0.aab` and `SHA256SUMS`.
-- Pushing `master` triggers **`.github/workflows/pages.yml` (Deploy Vue showcase)**, which builds the Vue app, publishes the `gh-pages` branch and deploys GitHub Pages.
+- Pushing `master` triggers **`.github/workflows/pages.yml` (Deploy Vue showcase)**, which builds the Vue app and force-pushes the static bundle to `gh-pages`. GitHub Pages (Settings → Pages → Deploy from a branch → `gh-pages` / root) publishes it at <https://hdlopesrocha.github.io/amazing-vr/>.
 
 ### Debug build
 
@@ -128,7 +128,7 @@ A companion **Vue 3 + Vite** landing site lives in `web/` and is published to Gi
   The APK/AAB are hosted on GitHub Releases rather than duplicated inside GitHub Pages. `web/scripts/sync-assets.mjs` verifies the staged artifacts against `SHA256SUMS`, keeps `amazing-latest.apk` byte-identical to the versioned APK, and generates `web/public/downloads/release.json` (version, sizes, hashes, signer cert, GitHub URLs) which the site fetches at runtime.
 - **Content:** hero with auto-advancing 6-effect carousel and APK CTA; full 17-effect explorer with filter tabs and detail modal (report basis, mechanism bullets, systems); sensor-lab section with copyable ADB commands and an interactive simulated telemetry instrument (spin/reversal/shake/settle); four output modes + post chain; five-stage frame graph, implementation stats and scope caveats; download panel with pinned/latest APK, AAB, SHA-256 copy, signer fingerprint, install steps and controls preview. Fully responsive, keyboard accessible, reduced-motion aware.
 - **Images:** 17 clean captures (2400×1080 on the dev machine, git-ignored under `docs/screenshots/hd/`) are converted by `python3 scripts/optimize_web_images.py` into ~1.3 MB of committed WebP derivatives in `docs/screenshots/web/`; website verification captures live in `docs/web/`. Details in `web/README.md`.
-- **Deploying:** `.github/workflows/pages.yml` runs `npm ci && npm run build` and publishes `web/dist` to `gh-pages` (and deploys GitHub Pages on every push to `master` that touches the site or release). The build uses `base: './'`, so it also works from any static host or sub-path.
+- **Deploying:** `.github/workflows/pages.yml` runs `npm ci && npm run build` and publishes `web/dist` to the `gh-pages` branch on every push to `master` that touches the site or release; GitHub Pages serves that branch. The build uses `base: './'`, so it also works from any static host or sub-path.
 
 ![Web showcase](docs/web/hero.webp)
 
@@ -314,7 +314,7 @@ All GPU scene pipelines share 12 UBO slots (stride aligned to `minUniformBufferO
 - `zipalign -c 4` → OK. Manifest has no `debuggable` attribute; `extractNativeLibs=false`; version 1.0.0 (code 1).
 - Packaged shaders audited: 28 files = expected compiled set from `app/src/main/assets/shaders` with matching SHA-256 hashes; no stale `stage.frag.spv` / `post.frag.spv`.
 - Installed the signed release APK on Android 15 x86_64 emulator (`emulator-5554`, SwiftShader Vulkan 1.3, 2400×1080), launched, cycled all 17 effects via the carousel (`effect -> 1..16`, no crash / no Vulkan errors), and switched to VR stereo (`Render targets … stereo scene`, `mode=1`). `run-as com.amazingvr.microdose` rejected the package as non-debuggable.
-- Release artifacts: `releases/MicrodoseVulkanLab-1.0.0-release.apk`, `.aab`, `SHA256SUMS`, `RELEASE_NOTES.md`.
+- Release artifacts: `releases/amazing-v1.0.0.apk`, `releases/amazing-latest.apk`, `releases/amazing-v1.0.0.aab`, `releases/SHA256SUMS`, `releases/RELEASE_NOTES.md` — attached to GitHub Release `v1.0.0`.
 
 ## 8. Earlier debug verification log (performed on `emulator-5554`)
 

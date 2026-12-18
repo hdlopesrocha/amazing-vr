@@ -68,7 +68,7 @@ Sizes and hashes are computed from the actual files in `releases/`; the sync ste
 
 ## Deployment
 
-`web/dist/` is a pure static bundle (~4.1 MB including both Android artifacts) built with `base: './'`, so it works at a domain root, a sub-path, or any static host (Netlify, GitHub Pages, S3, nginx, `python3 -m http.server`, etc.). No server-side routing is required. The `.apk` and `.aab` are served as static files from `downloads/`; configure your host's MIME types if needed (`application/vnd.android.package-archive` for `.apk`).
+`web/dist/` is a pure static bundle (~1.8 MB) built with `base: './'`, so it works at a domain root, a sub-path, or any static host (GitHub Pages, Netlify, S3, nginx, `python3 -m http.server`, etc.). No server-side routing is required. APK/AAB downloads are served by GitHub Releases, so the site itself holds no install binaries.
 
 ### Automatic deployment (GitHub Actions)
 
@@ -76,9 +76,10 @@ Sizes and hashes are computed from the actual files in `releases/`; the sync ste
 
 1. `npm ci && npm run build` inside `web/`
 2. pushes `web/dist` to the `gh-pages` branch via `peaceiris/actions-gh-pages@v4`
-3. configures and deploys GitHub Pages via `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3` and `actions/deploy-pages@v4`
 
-The sibling `.github/workflows/release.yml` runs on tag pushes `v*` and creates/updates the GitHub Release with `amazing-v<version>.apk`, `amazing-latest.apk`, `amazing-v<version>.aab` and `SHA256SUMS`.
+GitHub Pages is configured (Settings → Pages → **Deploy from a branch**) to publish `gh-pages` at `/ (root)`, so every successful workflow run updates <https://hdlopesrocha.github.io/amazing-vr/>.
+
+The sibling `.github/workflows/release.yml` runs on tag pushes `v*` (or manual dispatch) and creates/updates the GitHub Release with `amazing-v<version>.apk`, `amazing-latest.apk`, `amazing-v<version>.aab`, `SHA256SUMS` and `RELEASE_NOTES.md`.
 
 ## Project structure
 
