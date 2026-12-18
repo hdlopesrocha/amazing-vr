@@ -1,0 +1,21 @@
+# Build outputs / caches
+.gradle/
+build/
+app/build/
+app/.cxx/
+*.iml
+.idea/
+
+# Local machine configuration and release signing secrets
+local.properties
+keystore/
+keystore.properties
+
+# Vue showcase: dependencies, build output and generated public assets
+web/node_modules/
+web/dist/
+web/public/media/
+web/public/downloads/
+
+# Raw 2400×1080 screenshot working set (derivatives live in docs/screenshots/web)
+docs/screenshots/hd/

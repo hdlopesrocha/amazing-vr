@@ -1,0 +1,55 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve tag and verify staged release artifacts
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" app/build.gradle | head -1)"
+          fi
+          VERSION="${TAG#v}"
+          test -f "releases/amazing-v${VERSION}.apk"
+          test -f "releases/amazing-v${VERSION}.aab"
+          # Keep the moving alias byte-identical to the tag being released.
+          cp "releases/amazing-v${VERSION}.apk" releases/amazing-latest.apk
+          (cd releases && sha256sum "amazing-v${VERSION}.apk" amazing-latest.apk "amazing-v${VERSION}.aab" > SHA256SUMS)
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Releasing ${TAG} (amazing-v${VERSION}.apk, amazing-latest.apk, amazing-v${VERSION}.aab)"
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Microdose Vulkan Lab ${{ steps.ver.outputs.tag }}
+          body_path: releases/RELEASE_NOTES.md
+          files: |
+            releases/amazing-v${{ steps.ver.outputs.version }}.apk
+            releases/amazing-latest.apk
+            releases/amazing-v${{ steps.ver.outputs.version }}.aab
+            releases/SHA256SUMS
+          fail_on_unmatched_files: true
+          make_latest: true
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
