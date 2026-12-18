@@ -82,7 +82,7 @@ public final class ControlOverlay extends FrameLayout {
 
     private final MainActivity activity;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final float[] stats = new float[16];
+    private final float[] stats = new float[24];
     private final float dm;
     private final Typeface tfHead = Typeface.create("sans-serif-condensed", Typeface.BOLD);
     private final Typeface tfBold = Typeface.create("sans-serif", Typeface.BOLD);
@@ -97,9 +97,10 @@ public final class ControlOverlay extends FrameLayout {
     private HorizontalScrollView chipScroll;
     private LinearLayout chipRow;
     private final TextView[] modeButtons = new TextView[4];
-    private TextView btnPalette, btnAuto, btnMotion, btnControls, btnReset, btnHide;
+    private TextView btnPalette, btnAuto, btnMotion, btnAudio, btnScenes, btnControls, btnReset, btnHide;
+    private TextView btnAudioSynth, btnAudioMic, btnAudioFile;
 
-    private TextView tvHudLine1, tvHudLine2, tvPaletteLabel;
+    private TextView tvHudLine1, tvHudLine2, tvAudioLine, tvPaletteLabel;
     private final EnergyBar[] energyBars = new EnergyBar[4];
     private BeatDot beatDot;
     private int lastPaletteShown = -1;
@@ -252,6 +253,10 @@ public final class ControlOverlay extends FrameLayout {
         tvHudLine2.setPadding(0, dp(4), 0, 0);
         hud.addView(tvHudLine2);
 
+        tvAudioLine = text("AUDIO SYNTH · 120 BPM", 8.6f, COL_GOLD, tfMono);
+        tvAudioLine.setPadding(0, dp(4), 0, 0);
+        hud.addView(tvAudioLine);
+
         LinearLayout palRow = new LinearLayout(getContext());
         palRow.setOrientation(LinearLayout.HORIZONTAL);
         palRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -381,6 +386,16 @@ public final class ControlOverlay extends FrameLayout {
         btnMotion.setContentDescription("Toggle motion sensors");
         tools.addView(btnMotion, lpMargins(-2, dp(26), 4, 0, 0, 0));
 
+        btnAudio = button("AUDIO: SYNTH", 9f, false);
+        btnAudio.setOnClickListener(v -> activity.cycleAudioSource());
+        btnAudio.setContentDescription("Cycle audio input: synthetic clock, microphone, picked music file");
+        tools.addView(btnAudio, lpMargins(-2, dp(26), 4, 0, 0, 0));
+
+        btnScenes = button("SCENES", 9f, false);
+        btnScenes.setOnClickListener(v -> activity.openSceneMenu());
+        btnScenes.setContentDescription("Open interactive scene menu with thumbnails and settings");
+        tools.addView(btnScenes, lpMargins(-2, dp(26), 4, 0, 0, 0));
+
         btnControls = button("CONTROLS", 9f, false);
         btnControls.setOnClickListener(v -> setControlsOpen(!controlsOpen));
         tools.addView(btnControls, lpMargins(-2, dp(26), 4, 0, 0, 0));
@@ -483,6 +498,26 @@ public final class ControlOverlay extends FrameLayout {
         close.setOnClickListener(v -> setControlsOpen(false));
         titleRow.addView(close);
         box.addView(titleRow);
+
+        // Audio input row: synthetic clock / microphone FFT / picked music file.
+        LinearLayout audioRow = new LinearLayout(getContext());
+        audioRow.setOrientation(LinearLayout.HORIZONTAL);
+        audioRow.setGravity(Gravity.CENTER_VERTICAL);
+        audioRow.setPadding(0, dp(5), 0, dp(2));
+        TextView audioLabel = text("AUDIO", 8.6f, COL_MUTED, tfMono);
+        LinearLayout.LayoutParams al = lp(0, -2); al.weight = 1;
+        audioRow.addView(audioLabel, al);
+        btnAudioSynth = button("SYNTH", 8.4f, false);
+        btnAudioMic = button("MIC", 8.4f, false);
+        btnAudioFile = button("FILE", 8.4f, false);
+        btnAudioSynth.setOnClickListener(v -> activity.setAudioMode(AudioAnalyzer.MODE_OFF));
+        btnAudioMic.setOnClickListener(v -> activity.setAudioMode(AudioAnalyzer.MODE_MIC));
+        btnAudioFile.setOnClickListener(v -> activity.setAudioMode(AudioAnalyzer.MODE_FILE));
+        LinearLayout.LayoutParams ab = lp(-2, dp(24));
+        if (btnAudioSynth != null) { ab.rightMargin = dp(4); audioRow.addView(btnAudioSynth, ab); }
+        LinearLayout.LayoutParams ab2 = lp(-2, dp(24)); ab2.rightMargin = dp(4); audioRow.addView(btnAudioMic, ab2);
+        audioRow.addView(btnAudioFile, lp(-2, dp(24)));
+        box.addView(audioRow);
 
         final SeekBar[] s1 = new SeekBar[1], s2 = new SeekBar[1], s3 = new SeekBar[1], s4 = new SeekBar[1],
                 s5 = new SeekBar[1], s6 = new SeekBar[1], s7 = new SeekBar[1];
@@ -625,10 +660,15 @@ public final class ControlOverlay extends FrameLayout {
         boolean motion = activity.params[10] > 0.5f;
         styleToggle(btnMotion, motion);
         btnMotion.setText(motion ? "MOTION ON" : "MOTION OFF");
+        boolean audioOn = activity.audioMode() != AudioAnalyzer.MODE_OFF;
+        btnAudio.setText(activity.audioButtonLabel());
+        styleToggle(btnAudio, audioOn);
+        styleToggle(btnScenes, false);
         styleToggle(btnPalette, false);
         styleToggle(btnReset, false);
         styleToggle(btnHide, false);
         btnPalette.setBackground(shape(7f, 0xCC1A2040, 1f, 0x80404D9E));
+        btnScenes.setBackground(shape(7f, 0xCC1A2040, 1f, 0x80404D9E));
     }
 
     public void refreshControls() {
@@ -659,6 +699,12 @@ public final class ControlOverlay extends FrameLayout {
         btnMirrorPreset.setText(String.format(Locale.US, "MIRROR: %d×%d", Math.round(activity.params[13]), Math.round(activity.params[14])));
         TextView btnFaderCol = findViewWithTag("btnFaderCol");
         if (btnFaderCol != null) btnFaderCol.setText(activity.params[15] > 0.5f ? "FADE: WHITE" : "FADE: BLACK");
+        int audioMode = activity.audioMode();
+        if (btnAudioSynth != null) {
+            styleToggle(btnAudioSynth, audioMode == AudioAnalyzer.MODE_OFF);
+            styleToggle(btnAudioMic, audioMode == AudioAnalyzer.MODE_MIC);
+            styleToggle(btnAudioFile, audioMode == AudioAnalyzer.MODE_FILE);
+        }
         suppress = false;
     }
 
@@ -731,6 +777,22 @@ public final class ControlOverlay extends FrameLayout {
         tvHudLine1.setText(String.format(Locale.US, "FPS %4.1f  GYRO %.2f  ACC %.1f", fps, gyro, acc));
         boolean motion = activity.params[10] > 0.5f;
         tvHudLine2.setText(String.format(Locale.US, "YAW %+04.0f°  PIT %+03.0f°  %s", yaw, pitch, motion ? "MOTION ON" : "MOTION OFF"));
+        if (tvAudioLine != null) {
+            boolean audioLive = stats[21] > 0.5f;
+            if (audioLive) {
+                tvAudioLine.setText(String.format(Locale.US, "AUDIO %s  LVL %.2f  B %.2f  M %.2f  H %.2f",
+                        activity.audioModeLabel(), stats[16], stats[17], stats[18], stats[19]));
+            } else {
+                String detail = activity.audioDetail();
+                boolean off = activity.audioMode() == AudioAnalyzer.MODE_OFF;
+                tvAudioLine.setText(off ? "AUDIO SYNTH · 120 BPM"
+                        : ("AUDIO " + activity.audioModeLabel() + " · " + detail).toUpperCase(Locale.US));
+            }
+            int maxLen = 40;
+            if (tvAudioLine.getText().length() > maxLen) {
+                tvAudioLine.setText(tvAudioLine.getText().subSequence(0, maxLen - 1) + "…");
+            }
+        }
         int pal = Math.max(0, Math.min(PALETTE_NAMES.length - 1, Math.round(stats[12])));
         if (pal != lastPaletteShown) {
             lastPaletteShown = pal;

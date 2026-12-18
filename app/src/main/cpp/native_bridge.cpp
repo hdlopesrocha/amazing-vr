@@ -86,6 +86,16 @@ Java_com_amazingvr_app_NativeBridge_setSensors(JNIEnv* env, jclass, jfloatArray 
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_amazingvr_app_NativeBridge_setAudio(JNIEnv* env, jclass, jfloatArray audio) {
+    if (!gRenderer || !audio) return;
+    jsize n = env->GetArrayLength(audio);
+    jfloat buf[5] = {0, 0, 0, 0, 0};
+    n = n > 5 ? 5 : n;
+    env->GetFloatArrayRegion(audio, 0, n, buf);
+    gRenderer->setAudio(buf, n);
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_amazingvr_app_NativeBridge_setPointer(JNIEnv*, jclass, jfloat x, jfloat y, jfloat dx, jfloat dy, jint action) {
     if (gRenderer) gRenderer->setPointer(x, y, dx, dy, action);
 }
@@ -98,10 +108,10 @@ Java_com_amazingvr_app_NativeBridge_resetView(JNIEnv*, jclass) {
 extern "C" JNIEXPORT void JNICALL
 Java_com_amazingvr_app_NativeBridge_getStats(JNIEnv* env, jclass, jfloatArray out) {
     if (!out) return;
-    float stats[16] = {0};
+    float stats[24] = {0};
     if (gRenderer) gRenderer->getStats(stats);
     jsize n = env->GetArrayLength(out);
-    if (n > 16) n = 16;
+    if (n > 24) n = 24;
     env->SetFloatArrayRegion(out, 0, n, stats);
 }
 

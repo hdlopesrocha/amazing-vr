@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Compass,
   Copy,
+  Mic,
   Move3d,
   Play,
   Radio,
@@ -44,6 +45,13 @@ const sources = [
     meta: 'TYPE_LINEAR_ACCELERATION',
     text: 'Proper acceleration (gravity removed) measures shaking and sharp direction changes; negative dot products raise Mass.',
     accent: '#9b7bff',
+  },
+  {
+    icon: Mic,
+    name: 'Microphone / music file',
+    meta: 'AudioRecord or MediaPlayer + Visualizer · FFT',
+    text: 'Optional fifth input: microphone or a picked audio file yields level, bass, mid, treble and beat onset that drive the same A/A1–A3 signals, MOD sources and Alchemy buffers. Without it the 120 BPM synth clock takes over.',
+    accent: '#5cc8ff',
   },
 ];
 
@@ -244,7 +252,8 @@ const bars = computed(() => [
           <p class="section-lead">
             Four Android sensor streams become camera motion, particle velocity and the four Alchemy
             energy buffers. Tilt to look around a world-anchored stage; spin, shake and reverse direction to
-            charge Heat, Mass, Flow and Light — then watch the effects answer.
+            charge Heat, Mass, Flow and Light — or switch the audio input to your microphone or a picked
+            music file and let the beat, bass, mids and highs drive the same signals.
           </p>
         </div>
 

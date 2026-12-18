@@ -112,6 +112,9 @@ struct alignas(16) SharedState {
     float signals2[4]{0.5f, 0.5f, 0.5f, 0.5f};
     float energies[4]{0.22f, 0.22f, 0.45f, 0.25f};
     float V = 0.0f;
+    // Live microphone / music-file analysis (level, bass, mid, treble, beat pulse).
+    bool audioOn = false;
+    float audioLevel = 0.0f, audioBass = 0.0f, audioMid = 0.0f, audioTreble = 0.0f, audioBeat = 0.0f;
     float gyroMag = 0.0f, linAcc = 0.0f;
     float gyroMagSm = 0.0f, linAccSm = 0.0f;
     float ptrX = 0.5f, ptrY = 0.5f, dragDX = 0.0f, dragDY = 0.0f;
@@ -397,8 +400,12 @@ struct VulkanRenderer::Impl {
     std::mutex inputMutex;
     std::deque<PointerEvent> pointerEvents;
 
+    std::mutex audioMutex;
+    float audioIn[5]{0, 0, 0, 0, 0}; // level, bass, mid, treble, beat
+    double audioStamp = -1.0e9;      // steady_clock seconds of last real audio packet
+
     std::mutex statsMutex;
-    float statsOut[16]{};
+    float statsOut[24]{};
 
     float fpsSm = 30.0f;
     float frameMsSm = 16.0f;
@@ -1728,7 +1735,39 @@ struct VulkanRenderer::Impl {
         }
     }
 
+    void updateAudioInput(float dt) {
+        float in[5];
+        double stamp;
+        {
+            std::lock_guard<std::mutex> lk(audioMutex);
+            std::memcpy(in, audioIn, sizeof(in));
+            stamp = audioStamp;
+        }
+        const double now = std::chrono::duration<double>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+        const bool fresh = (now - stamp) < 0.75;
+        const float sum = in[0] + in[1] + in[2] + in[3] + in[4];
+        const bool on = fresh && sum > 0.004f;
+        st.audioOn = on;
+        if (!on) {
+            st.audioLevel = st.audioBass = st.audioMid = st.audioTreble = st.audioBeat = 0.0f;
+            return;
+        }
+        auto clamp01 = [](float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); };
+        const float k = 1.0f - std::exp(-dt * 24.0f);
+        st.audioLevel += (clamp01(in[0]) - st.audioLevel) * k;
+        st.audioBass += (clamp01(in[1]) - st.audioBass) * k;
+        st.audioMid += (clamp01(in[2]) - st.audioMid) * k;
+        st.audioTreble += (clamp01(in[3]) - st.audioTreble) * k;
+        // Beat pulse follows the analyser's onset envelope, with bass weight for dense mixes.
+        const float beat = std::max(clamp01(in[4]), st.audioBass * 0.72f);
+        st.audioBeat += (beat - st.audioBeat) * (beat > st.audioBeat ? 0.75f : 0.25f);
+        st.audioBeat = clamp01(st.audioBeat);
+        st.beatPulse = clampf(0.14f + 0.86f * std::max(clamp01(in[4]), st.audioBass * 0.80f), 0.0f, 1.0f);
+    }
+
     void updateSensorsAndInput(float dt) {
+        updateAudioInput(dt);
         // ---- pointer events
         {
             std::deque<PointerEvent> events;
@@ -1840,7 +1879,7 @@ struct VulkanRenderer::Impl {
         float linC = clampf(st.linAccSm / 8.0f, 0.0f, 1.0f);
         float dragC = clampf((std::fabs(st.dragDX) + std::fabs(st.dragDY)) * 30.0f, 0.0f, 1.0f);
         float vRaw = 0.62f * gyroC + 0.55f * linC + 0.30f * st.touchDown + 0.22f * dragC;
-        st.V = clampf(0.05f + vRaw * st.motionGain, 0.0f, 1.0f);
+        st.V = clampf(0.05f + vRaw * st.motionGain + (st.audioOn ? 0.28f * st.audioLevel : 0.0f), 0.0f, 1.0f);
         // Decay instantaneous drag and touch contributions.
         st.dragDX *= std::exp(-dt * 10.0f); st.dragDY *= std::exp(-dt * 10.0f);
         st.reversal *= std::exp(-dt * 1.7f);
@@ -1856,6 +1895,13 @@ struct VulkanRenderer::Impl {
         st.energies[2] *= std::exp(-0.11f * dt);
         st.energies[3] = clampf(st.energies[3] + (0.006f + 0.75f * st.touchSm + 0.13f * st.V + 0.05f * st.beatPulse * (0.3f + st.touchDown)) * dt, 0.0f, 1.0f);
         st.energies[3] *= std::exp(-0.13f * dt);
+        if (st.audioOn) {
+            const float lvl = st.audioLevel, bass = st.audioBass, mid = st.audioMid, hi = st.audioTreble, beat = st.audioBeat;
+            st.energies[0] = clampf(st.energies[0] + (0.08f + 0.95f * bass * (0.35f + 0.65f * lvl) + 0.35f * beat) * dt, 0.0f, 1.0f);
+            st.energies[1] = clampf(st.energies[1] + (0.05f + 0.55f * beat + 0.42f * mid) * dt, 0.0f, 1.0f);
+            st.energies[2] = clampf(st.energies[2] + (0.05f + 0.58f * mid + 0.30f * hi + 0.16f * lvl) * dt, 0.0f, 1.0f);
+            st.energies[3] = clampf(st.energies[3] + (0.05f + 0.68f * hi + 0.36f * lvl + 0.28f * beat) * dt, 0.0f, 1.0f);
+        }
 
         // ---- Control Signals A/A1-A3 and BPM-locked MOD LFOs
         float beatPhase = st.beatPhase;
@@ -1868,6 +1914,18 @@ struct VulkanRenderer::Impl {
         st.signals[1] = clampf(0.16f + 0.58f * st.beatPulse + 0.25f * st.energies[0] + 0.14f * linC, 0.0f, 1.0f);
         st.signals[2] = clampf(0.22f + 0.48f * mod + 0.26f * st.energies[2], 0.0f, 1.0f);
         st.signals[3] = clampf(0.18f + 0.46f * mod3 + 0.30f * st.energies[3] + 0.12f * gyroC, 0.0f, 1.0f);
+        if (st.audioOn) {
+            const float lvl = st.audioLevel, bass = st.audioBass, mid = st.audioMid, hi = st.audioTreble, beat = st.audioBeat;
+            // Audio-driven control signals & MOD sources override the synthesised LFO mix.
+            st.signals2[0] = clampf(0.15f + 0.85f * mid, 0.0f, 1.0f);
+            st.signals2[1] = clampf(0.15f + 0.85f * bass, 0.0f, 1.0f);
+            st.signals2[2] = clampf(0.15f + 0.85f * hi, 0.0f, 1.0f);
+            st.signals2[3] = clampf(0.15f + 0.85f * lvl, 0.0f, 1.0f);
+            st.signals[0] = clampf(0.10f + 0.55f * lvl + 0.45f * bass + 0.10f * st.V, 0.0f, 1.0f);
+            st.signals[1] = clampf(0.10f + 0.72f * beat + 0.28f * bass, 0.0f, 1.0f);
+            st.signals[2] = clampf(0.10f + 0.58f * mid + 0.30f * lvl + 0.08f * st.V, 0.0f, 1.0f);
+            st.signals[3] = clampf(0.10f + 0.62f * hi + 0.25f * lvl + 0.18f * beat, 0.0f, 1.0f);
+        }
 
         // ---- compose camera basis (sensor basis + drag yaw/pitch)
         CameraBasis cam = st.haveSensor && st.sensorsOn ? st.smoothBasis : CameraBasis{};
@@ -2400,6 +2458,12 @@ struct VulkanRenderer::Impl {
         statsOut[13] = static_cast<float>(rd.steps());
         statsOut[14] = static_cast<float>(Physarum::kAgents);
         statsOut[15] = static_cast<float>(st.haveSensor && st.sensorsOn ? (st.gyroMagSm > 0.01f || st.linAccSm > 0.1f ? 1.0f : 0.5f) : 0.0f);
+        statsOut[16] = st.audioLevel;
+        statsOut[17] = st.audioBass;
+        statsOut[18] = st.audioMid;
+        statsOut[19] = st.audioTreble;
+        statsOut[20] = st.audioBeat;
+        statsOut[21] = st.audioOn ? 1.0f : 0.0f;
     }
 
     void renderLoop() {
@@ -2655,6 +2719,14 @@ void VulkanRenderer::setSensors(const float* rot, const float* gyro, const float
     impl_->sensorSeq++;
 }
 
+void VulkanRenderer::setAudio(const float* audio, int n) {
+    if (!impl_) return;
+    std::lock_guard<std::mutex> lk(impl_->audioMutex);
+    for (int i = 0; i < 5; ++i) impl_->audioIn[i] = (audio && i < n) ? audio[i] : 0.0f;
+    impl_->audioStamp = std::chrono::duration<double>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
 void VulkanRenderer::setPointer(float x, float y, float dx, float dy, int action) {
     if (!impl_) return;
     std::lock_guard<std::mutex> lk(impl_->inputMutex);
@@ -2668,9 +2740,9 @@ void VulkanRenderer::resetView() {
 
 void VulkanRenderer::getStats(float* out) {
     if (!out) return;
-    if (!impl_) { std::memset(out, 0, sizeof(float) * 16); return; }
+    if (!impl_) { std::memset(out, 0, sizeof(float) * 24); return; }
     std::lock_guard<std::mutex> lk(impl_->statsMutex);
-    std::memcpy(out, impl_->statsOut, sizeof(float) * 16);
+    std::memcpy(out, impl_->statsOut, sizeof(float) * 24);
 }
 
 std::string VulkanRenderer::rendererInfo() {

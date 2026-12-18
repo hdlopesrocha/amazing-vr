@@ -58,7 +58,8 @@ onMounted(() => {
           <h2 class="download__title">Put the instrument <em>in your pocket.</em></h2>
           <p class="download__lead">
             One signed {{ release.apk.sizeLabel }} APK, hosted on GitHub Releases. No account, no ads, no
-            network permission — just Vulkan, seventeen effects and every sensor already in your phone.
+            network permission — just Vulkan, seventeen effects, every sensor in your phone, live
+            microphone or picked-music reactivity and a gaze-driven VR scene menu.
           </p>
 
           <div class="download__primary">
@@ -165,7 +166,9 @@ onMounted(() => {
                 <span class="install__num mono">3</span>
                 <div>
                   <b>Launch and move</b>
-                  <p>No account and no permission prompts. Tilt to look around; spin and shake to charge the energy bars.</p>
+                  <p>No account needed. Allow microphone access only if you enable mic reactivity; picked
+                    music files use the system file picker. Tilt, spin, shake or play music to charge the
+                    energy bars, and tap once in VR to open the gaze scene menu.</p>
                 </div>
               </li>
             </ol>
@@ -176,7 +179,7 @@ onMounted(() => {
             <ul>
               <li><CheckCircle2 :size="15" /> APK Signature Scheme v2 · RSA 4096</li>
               <li><CheckCircle2 :size="15" /> zipalign 4-byte · debuggable = false</li>
-              <li><CheckCircle2 :size="15" /> Installed and all 17 effects exercised on Android 15 x86_64</li>
+              <li><CheckCircle2 :size="15" /> Release build verified: manifest, assets, v2 signature, zipalign</li>
               <li><CheckCircle2 :size="15" /> 28 packaged shader binaries hash-matched to source assets</li>
             </ul>
           </div>

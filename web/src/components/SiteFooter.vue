@@ -25,7 +25,7 @@ const year = new Date().getFullYear();
             Amazing is a native Android Vulkan instrument for light, motion and computation. Built
             from first principles as an independent real-time rendering prototype.
           </p>
-          <span class="footer__pill mono"><ShieldCheck :size="13" /> v{{ release.version }} · signed release · 0 permissions</span>
+          <span class="footer__pill mono"><ShieldCheck :size="13" /> v{{ release.version }} · signed release · optional mic</span>
         </div>
 
         <nav class="footer__cols" aria-label="Footer">

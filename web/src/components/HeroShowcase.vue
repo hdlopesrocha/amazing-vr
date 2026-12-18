@@ -9,7 +9,7 @@ import {
   Cpu,
   Download,
   Fingerprint,
-  ShieldCheck,
+  Mic,
   Smartphone,
   Sparkles,
 } from 'lucide-vue-next';
@@ -67,7 +67,7 @@ const stats = [
   { value: '12', label: 'Color Stories' },
   { value: '4', label: 'Sensor streams' },
   { value: '4', label: 'Output modes' },
-  { value: '0', label: 'App permissions' },
+  { value: '3', label: 'Audio sources' },
 ];
 
 onMounted(() => {
@@ -99,9 +99,10 @@ onBeforeUnmount(() => {
         </h1>
 
         <p class="hero__lead" v-reveal="120">
-          Amazing turns the architecture of the reference rendering report into a sensor-reactive
-          native app: <strong>17 real-time effects</strong>, all ten Creative Frontiers, stereo VR, 360°
-          and fulldome output — rendered by hand-written Vulkan, not an engine.
+          Amazing turns the architecture of the reference rendering report into a sensor- and
+          audio-reactive native app: <strong>17 real-time effects</strong>, all ten Creative Frontiers,
+          stereo VR with a gaze-driven scene menu, 360° and fulldome output — driven by your microphone
+          or a picked music file, and rendered by hand-written Vulkan, not an engine.
         </p>
 
         <div class="hero__actions" v-reveal="180">
@@ -126,7 +127,7 @@ onBeforeUnmount(() => {
         <div class="hero__meta" v-reveal="230">
           <span><Smartphone :size="15" /> Android 9+</span>
           <span><Cpu :size="15" /> arm64-v8a + x86_64</span>
-          <span><ShieldCheck :size="15" /> Zero permissions</span>
+          <span><Mic :size="15" /> Mic + music reactive</span>
         </div>
 
         <button class="hero__hash mono" type="button" v-reveal="260" @click="copyHash" :aria-label="copied ? 'Checksum copied' : 'Copy APK SHA-256 checksum'">

@@ -12,7 +12,7 @@ import {
   Layers3,
   ShieldCheck,
   Smartphone,
-  VolumeX,
+  Volume2,
   Wand2,
 } from 'lucide-vue-next';
 
@@ -24,14 +24,14 @@ const stages = [
   {
     num: '01',
     title: 'Inputs & master clock',
-    text: 'Rotation vector, gyroscope, accelerometer, linear acceleration, pointer/drag and a 120 BPM beat clock. The first real rotation sample calibrates the stage-forward frame.',
-    tags: ['~60 Hz JNI', 'sensor fusion', 'touch pointer'],
+    text: 'Rotation vector, gyroscope, accelerometer, linear acceleration, pointer/drag, optional microphone or picked-file audio FFT (level, bass, mid, treble, beat) and a 120 BPM fallback clock. The first real rotation sample calibrates the stage-forward frame.',
+    tags: ['~60 Hz JNI', 'sensor fusion', 'mic / file FFT'],
     accent: '#42f5e6',
   },
   {
     num: '02',
     title: 'Modulation layer',
-    text: 'Normalised Control Signals A/A1–A3, four BPM-locked MOD LFOs, Time Dilation 0.01–2×, velocity and reversal, the four Alchemy energy buffers and 12 palettes of five-stop Color Stories.',
+    text: 'Normalised Control Signals A/A1–A3, four MOD sources, Time Dilation 0.01–2×, velocity and reversal, the four Alchemy energy buffers and 12 palettes of five-stop Color Stories. With live audio the microphone or file bands and beat envelope replace the synthesised LFO mix.',
     tags: ['A / A1–A3', 'MOD1–MOD4', 'Heat · Mass · Flow · Light'],
     accent: '#9b7bff',
   },
@@ -63,7 +63,7 @@ const specs = computed(() => [
   { icon: Layers3, value: 'HDR16F + D32', label: 'offscreen scene target', note: 'RGBA16F colour · 32-bit depth' },
   { icon: Binary, value: '28', label: 'SPIR-V shader binaries', note: 'from 17 GLSL 450 sources' },
   { icon: FileCode2, value: '2,105', label: 'lines of GLSL', note: 'per-effect stage + two post variants' },
-  { icon: ShieldCheck, value: '0', label: 'runtime permissions', note: 'no INTERNET, no ads, no trackers' },
+  { icon: ShieldCheck, value: '1', label: 'optional permission', note: 'RECORD_AUDIO only for mic/file FFT · no INTERNET' },
   { icon: Smartphone, value: props.release.apk.sizeLabel, label: 'signed release APK', note: 'arm64-v8a + x86_64 · Android 9+' },
   { icon: Boxes, value: '4', label: 'output modes', note: 'flat · stereo VR · 360° · dome' },
   { icon: Gauge, value: 'Adaptive', label: 'internal resolution', note: 'per-effect tiers, software-aware' },
@@ -73,8 +73,8 @@ const notes = [
   {
     icon: Headset,
     tag: 'VR scope',
-    title: 'Phone-HMD stereo, not OpenXR',
-    text: 'VR mode is side-by-side stereo with IPD, 84° per-eye FOV, lens pre-distortion and gyro head tracking — built for a phone-in-headset viewer, with no PC-tethered runtime integration.',
+    title: 'Phone-HMD stereo with a gaze scene menu',
+    text: 'VR mode is side-by-side stereo with IPD, 84° per-eye FOV, lens pre-distortion and gyro head tracking — plus a per-eye scene menu showing all 17 thumbnails and live settings. Aim by turning your head and hold gaze for ~1.1 s to select; touch still works. Built for a phone-in-headset viewer, with no PC-tethered runtime integration.',
     accent: '#ff5cb8',
   },
   {
@@ -85,10 +85,10 @@ const notes = [
     accent: '#ffc857',
   },
   {
-    icon: VolumeX,
-    tag: 'Audio scope',
-    title: 'Bands are synthesised, not miked',
-    text: 'A, A1 bass, A2 mid and A3 treble are derived from the BPM clock, beat pulse, motion and smoothness. No microphone permission is requested and no audio is captured.',
+    icon: Volume2,
+    tag: 'Audio reactivity',
+    title: 'Microphone, picked files or synth clock',
+    text: 'Live AudioRecord FFT (bass, mid, treble and beat onset) or MediaPlayer + Visualizer analysis of any picked music file drives A/A1–A3, the MOD sources, Alchemy energies and beat-locked geometry. RECORD_AUDIO is requested only when you enable mic or file analysis; audio never leaves the device. Without an audio source the 120 BPM synth clock takes over.',
     accent: '#42f5e6',
   },
   {

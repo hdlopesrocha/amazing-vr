@@ -14,49 +14,49 @@ A **native Android Vulkan app** built around the rendering-architecture, visual-
 
 ## 1. Run it
 
-### Published release (v1.1.0 — signed, GitHub Releases + GitHub Pages)
+### Published release (v1.2.0 — signed, GitHub Releases + GitHub Pages)
 
 - **Web showcase (GitHub Pages):** <https://hdlopesrocha.github.io/amazing-vr/>
-- **GitHub Release:** <https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.1.0>
-- **Source repository:** <https://github.com/hdlopesrocha/amazing-vr> (`master`, tag `v1.1.0`) · published site branch: `gh-pages`
+- **GitHub Release:** <https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.2.0>
+- **Source repository:** <https://github.com/hdlopesrocha/amazing-vr> (`master`, tag `v1.2.0`) · published site branch: `gh-pages`
 - **Always-latest APK:** <https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk>
-- **Versioned APK:** <https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.1.0/amazing-v1.1.0.apk>
+- **Versioned APK:** <https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.2.0/amazing-v1.2.0.apk>
 
 Release assets (staged in `releases/`, attached to the GitHub Release, and linked from the web app):
 
 | Asset | Purpose |
 |---|---|
-| `amazing-v1.1.0.apk` | Signed, zipaligned APK pinned to this release (1.23 MB) |
+| `amazing-v1.2.0.apk` | Signed, zipaligned APK pinned to this release (1.44 MB) |
 | `amazing-latest.apk` | Byte-identical “latest” alias; `/releases/latest/download/amazing-latest.apk` always resolves to the newest release |
-| `amazing-v1.1.0.aab` | Signed Android App Bundle for Play Console upload (1.02 MB) |
+| `amazing-v1.2.0.aab` | Signed Android App Bundle for Play Console upload (1.21 MB) |
 | `SHA256SUMS` / `RELEASE_NOTES.md` | Checksums and release notes |
 
 ```bash
 # install the published APK
-curl -L -o amazing-v1.1.0.apk \
-  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.1.0/amazing-v1.1.0.apk
-adb install -r amazing-v1.1.0.apk
+curl -L -o amazing-v1.2.0.apk \
+  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.2.0/amazing-v1.2.0.apk
+adb install -r amazing-v1.2.0.apk
 adb shell am start -n com.amazingvr.app/.MainActivity
 ```
 
 Release details:
 
-- `versionName 1.1.0`, `versionCode 2`, `minSdk 28`, `targetSdk 35`, ABIs `arm64-v8a` + `x86_64`, `debuggable=false`.
+- `versionName 1.2.0`, `versionCode 3`, `minSdk 28`, `targetSdk 35`, ABIs `arm64-v8a` + `x86_64`, `debuggable=false`.
 - Signed with APK Signature Scheme v2 (RSA 4096), zipalign 4-byte verified.
 - APK signer cert SHA-256: `28b11141fd6c074290500d8e635adf783296cd8cc0c38924ffab9eeec5d859f9`.
-- APK SHA-256: `3127407535f1ead05e42a362f1b4fd476873c58b2218e5feb4e4cbea446d56e2` (both `amazing-v1.1.0.apk` and `amazing-latest.apk`).
+- APK SHA-256: `08ceade3e0debf38df988c2f52f489b2f76f4caefe3abece68cbc0a347b6f4bd` (both `amazing-v1.2.0.apk` and `amazing-latest.apk`).
 - Signing key: `keystore/amazing-release.jks` (alias `amazing`); credentials: `keystore.properties`. Both are excluded from version control via `.gitignore` — **back them up** and keep them private; use the same key for every future update. The signed release binaries in `releases/` are committed so the CI release workflow never needs the signing key.
 
 Reproduce or refresh the release package after changes:
 
 ```bash
 ./scripts/build_shaders.sh     # only if shaders/ changed
-./scripts/publish_release.sh   # build + verify + stage amazing-v1.1.0.apk, amazing-latest.apk, amazing-v1.1.0.aab, SHA256SUMS
-git add releases && git commit -m "release: v1.1.0" && git tag v1.1.0
+./scripts/publish_release.sh   # build + verify + stage amazing-v1.2.0.apk, amazing-latest.apk, amazing-v1.2.0.aab, SHA256SUMS
+git add releases && git commit -m "release: v1.2.0" && git tag v1.2.0
 git push origin master --tags
 ```
 
-- Pushing tag `v*` triggers **`.github/workflows/release.yml` (Release APK)**, which verifies the staged assets and creates/updates the GitHub Release with `amazing-v1.1.0.apk`, `amazing-latest.apk`, `amazing-v1.1.0.aab` and `SHA256SUMS`.
+- Pushing tag `v*` triggers **`.github/workflows/release.yml` (Release APK)**, which verifies the staged assets and creates/updates the GitHub Release with `amazing-v1.2.0.apk`, `amazing-latest.apk`, `amazing-v1.2.0.aab` and `SHA256SUMS`.
 - Pushing `master` triggers **`.github/workflows/pages.yml` (Deploy Vue showcase)**, which builds the Vue app and force-pushes the static bundle to `gh-pages`. GitHub Pages (Settings → Pages → Deploy from a branch → `gh-pages` / root) publishes it at <https://hdlopesrocha.github.io/amazing-vr/>.
 
 ### Debug build
@@ -124,7 +124,7 @@ A companion **Vue 3 + Vite** landing site lives in `web/` and is published to Gi
   ```
 - **Download from the web app:** the **Download APK** buttons link to GitHub Releases:
   - Header/hero → `https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk`
-  - Download panel → versioned `amazing-v1.1.0.apk`, latest alias `amazing-latest.apk`, AAB `amazing-v1.1.0.aab`, `SHA256SUMS`, release notes.
+  - Download panel → versioned `amazing-v1.2.0.apk`, latest alias `amazing-latest.apk`, AAB `amazing-v1.2.0.aab`, `SHA256SUMS`, release notes.
   The APK/AAB are hosted on GitHub Releases rather than duplicated inside GitHub Pages. `web/scripts/sync-assets.mjs` verifies the staged artifacts against `SHA256SUMS`, keeps `amazing-latest.apk` byte-identical to the versioned APK, and generates `web/public/downloads/release.json` (version, sizes, hashes, signer cert, GitHub URLs) which the site fetches at runtime.
 - **Content:** hero with auto-advancing 6-effect carousel and APK CTA; full 17-effect explorer with filter tabs and detail modal (report basis, mechanism bullets, systems); sensor-lab section with copyable ADB commands and an interactive simulated telemetry instrument (spin/reversal/shake/settle); four output modes + post chain; five-stage frame graph, implementation stats and scope caveats; download panel with pinned/latest APK, AAB, SHA-256 copy, signer fingerprint, install steps and controls preview. Fully responsive, keyboard accessible, reduced-motion aware.
 - **Images:** 17 clean captures (2400×1080 on the dev machine, git-ignored under `docs/screenshots/hd/`) are converted by `python3 scripts/optimize_web_images.py` into ~1.3 MB of committed WebP derivatives in `docs/screenshots/web/`; website verification captures live in `docs/web/`. Details in `web/README.md`.
@@ -141,13 +141,15 @@ The overlay is semi-transparent and touch-through outside its buttons.
 | Area | Control | Behaviour |
 |---|---|---|
 | Top-left | Brand / effect card | Effect name, family, one-line technical description |
-| Top-right | Live HUD | Real FPS, gyroscope magnitude (rad/s), acceleration magnitude (m/s²), yaw/pitch, Color Story name + auto-cycle arrow, pulsing beat dot, and four Alchemy energy bars: **HEAT, MASS, FLOW, LIGHT** |
+| Top-right | Live HUD | Real FPS, gyroscope magnitude (rad/s), acceleration magnitude (m/s²), yaw/pitch, Color Story name + auto-cycle arrow, pulsing beat dot, audio source/level/bass/mid/high line, and four Alchemy energy bars: **HEAT, MASS, FLOW, LIGHT** |
 | Bottom row 1 | `◀` / effect chips / `▶` | All 17 effects: numbered carousel with auto-scroll; chips are directly tappable |
 | Bottom row 2 | `FLAT` `VR` `360°` `DOME` | Output modes (see §5) |
 | | `PALETTE` | Cycles the 12 Color Stories manually and switches Auto Palette off |
 | | `AUTO TOUR` | Advances through all 17 effects every 8.5 s |
 | | `MOTION ON/OFF` | Enables/disables sensor modulation and gyro camera follow; drag-look still works |
-| | `CONTROLS` | Toggles the scrollable live-controls drawer |
+| | `AUDIO: SYNTH/MIC/FILE` | Cycles audio input: built-in synth clock → microphone FFT → pick a music file (SAF picker) → back to synth. Requests the optional `RECORD_AUDIO` permission once; with FILE, taps open the system audio picker |
+| | `SCENES` | Opens the interactive scene menu with 17 thumbnails and live settings (flat touch mode, or stereo gaze + touch in VR) |
+| | `CONTROLS` | Toggles the scrollable live-controls drawer (includes `SYNTH` / `MIC` / `FILE` audio buttons) |
 | | `RESET` | Resets drag yaw/pitch, re-centres on the latest sensor orientation, resets energy buffers |
 | | `HIDE` | Hides the entire UI. Tap the canvas to bring it back |
 | Canvas | Touch & drag | First-person look (yaw/pitch offsets) + nozzle/pointer input. Hold = trigger burst (Heat/Light + shader pointer + swarm bursts) |
@@ -157,9 +159,9 @@ The overlay is semi-transparent and touch-through outside its buttons.
 | | `MIRROR: 2×2` → `4×2` → `3×1` → `1×3` | Cycles mirror-fold presets |
 | | `FADE: BLACK/WHITE` | Chooses the Fader overlay colour |
 
-### VR auto-hide
+### VR gaze scene menu and auto-hide
 
-Entering `VR` gives a clean stereo view: the overlay automatically hides after 5 s. Any touch on the controls resets that timer; tapping the canvas while hidden shows the UI again (and returns to auto-hide after 6.5 s of no interaction).
+Entering `VR` opens the stereo per-eye **scene menu** immediately: all 17 scenes are shown as thumbnails, alongside audio source buttons, palette previous/next, motion toggle and live settings (time dilation, motion gain, bloom, exposure, fader, lens distortion, mirror, depth, LUT, auto palette, fade white). A gaze reticle follows head rotation relative to the menu's reference frame; hold your gaze on a card or button for ~1.1 s (dwell ring fills) to activate it. Scene cards close the menu and reveal the clean stereo view; settings apply live. Touch works as a fallback in either eye. Tap the canvas once in VR to reopen the gaze menu at any time; use the menu's `FLAT` header button to leave VR. With no head-tracking samples the menu remains fully usable by touch.
 
 ---
 
@@ -222,6 +224,15 @@ Native side (`vulkan_renderer.cpp`):
 - All values are visible live in the HUD; the sensor toggle switches off both head tracking and motion contribution while retaining drag look.
 - Gyro rotation is also the basis of the VR head-look: the same smoothed basis drives left/right eye cameras (IPD 0.064 m, ±0.032 m along camera right, 84° vertical FOV per eye).
 
+### Live audio input (microphone or picked music file)
+
+`AudioAnalyzer` provides two real audio sources and forwards five normalised values `{level, bass, mid, treble, beat}` to native via `NativeBridge.setAudio(...)` at capture rate (the native renderer times packets out after 0.75 s of silence and falls back to the synth clock):
+
+1. **Microphone (`MIC`)** — `AudioRecord` at 44.1 kHz mono PCM16 (`VOICE_RECOGNITION` source with `MIC` fallback) on an audio-priority thread. A 1024-point Hann-windowed radix-2 FFT splits energy into bass (28–180 Hz), mid (180–1800 Hz) and treble (1.8–9 kHz); RMS gives level; a bass-flux gate with a 170 ms refractory produces the beat envelope. Runtime `RECORD_AUDIO` permission is requested when you choose mic or file analysis.
+2. **Picked music file (`FILE…`)** — `ACTION_OPEN_DOCUMENT` (`audio/*`) opens the system picker; `MediaPlayer` loops the track through media audio attributes while Android `Visualizer` supplies waveform RMS and FFT magnitudes (interleaved bins at the player's audio session) for the same band mapping. No storage permission is needed.
+
+Native `updateAudioInput()` smooths the packet (fast attack, slower release). While audio is live it overrides the synthesised beat pulse with the onset/bass envelope, adds audio drive to **V** and the four Alchemy energies, and replaces the synthetic **A/A1–A3** and **MOD** signals with music-driven values; `synth` (120 BPM) remains the default and automatic fallback when no audio source is active. Audio stays entirely on-device; the app has no INTERNET permission.
+
 ---
 
 ## 5. Output modes (and VR details)
@@ -229,7 +240,7 @@ Native side (`vulkan_renderer.cpp`):
 | Mode | Implementation |
 |---|---|
 | **Flat / VJ** | One camera, 64° vertical FOV (≈ 108° horizontal at 20:9), FOV-aspect-corrected. Drag/sensor look, 2D controls. |
-| **VR** | Two viewports rendered into a stereo HDR target (`2 × per-eye width × height`), eyes offset by IPD along camera right, VR FOV 84°. Post shader applies per-eye **barrel lens pre-distortion** (`k` slider, default 0.17, with quartic term), **chromatic aberration** (R/B sampled with k×0.93/1.075), lens-edge fade/vignette and grain. Render target switches to stereo when VR is selected. Clean SBS view after 5 s auto-hide. Suitable for a phone-in-Cardboard style viewer with gyro head-look. |
+| **VR** | Two viewports rendered into a stereo HDR target (`2 × per-eye width × height`), eyes offset by IPD along camera right, VR FOV 84°. Post shader applies per-eye **barrel lens pre-distortion** (`k` slider, default 0.17, with quartic term), **chromatic aberration** (R/B sampled with k×0.93/1.075), lens-edge fade/vignette and grain. Render target switches to stereo when VR is selected. Entering VR opens the per-eye **gaze scene menu** (17 thumbnails + live settings) and closes to a clean SBS view. Suitable for a phone-in-Cardboard style viewer with gyro head-look. |
 | **360° equirectangular** | Scene captured into a 6-layer HDR **cubemap array** (faces: +X, −X, +Y, −Y, +Z, −Z with explicit bases). Post shader selects a face by dominant direction component and computes face UV with the matching basis, so it does not depend on driver cubemap face conventions. 2:1 frame letterboxed into the window; `u = θ/2π + ½`, `v = ½ − φ/π`, matching Eq. (eq:equirect) of the report. Orientation follows sensors/drag; Mirror applies to the equirect coordinates. |
 | **Fulldome** | Same cubemap capture reprojected as an **equidistant azimuthal 180° dome master**: `r = |c|`, `θ = r·90°`, azimuth from screen angle, zenith = camera forward, horizon = rim. Circular 180° dome inside the square window with black surround and rim glow. |
 
@@ -268,12 +279,15 @@ app/src/main/java/com/amazingvr/app/
   ControlOverlay.java  programmatic glass UI: cards, carousel, mode/tool rows, HUD, energy bars, beat dot, controls drawer
   SensorController.java sensor registration + display-rotation remapping + 60 Hz JNI throttle
   VulkanView.java      SurfaceView + JNI surface lifecycle + pointer capture
-  NativeBridge.java    JNI declarations
+  NativeBridge.java    JNI declarations (surfaces, sensors, audio bands, pointer, stats)
+  AudioAnalyzer.java   microphone AudioRecord + FFT; MediaPlayer + Visualizer for picked files
+  SceneMenuOverlay.java interactive thumbnail scene browser + stereo VR gaze/dwell menu
+app/src/main/assets/thumbs/  17 WebP scene thumbnails packaged for the menu
 .github/workflows/           release.yml (GitHub Release APK) + pages.yml (build → gh-pages → Pages)
 scripts/build_shaders.sh     GLSL → SPIR-V compiler (per-effect stage variants, two post variants)
-scripts/publish_release.sh   build + verify + stage amazing-v1.1.0.apk / amazing-latest.apk / amazing-v1.1.0.aab
+scripts/publish_release.sh   build + verify + stage amazing-v1.2.0.apk / amazing-latest.apk / amazing-v1.2.0.aab
 scripts/optimize_web_images.py  HD PNG captures → WebP derivatives for the Vue site
-releases/                    amazing-v1.1.0.apk, amazing-latest.apk, amazing-v1.1.0.aab, SHA256SUMS, RELEASE_NOTES.md (committed)
+releases/                    amazing-v1.2.0.apk, amazing-latest.apk, amazing-v1.2.0.aab, SHA256SUMS, RELEASE_NOTES.md (committed)
 docs/screenshots/            emulator captures (1600×720 originals, web/ WebP derivatives; hd/ local only)
 docs/web/                    Vue site preview captures (desktop + mobile)
 keystore/, keystore.properties  release signing key + credentials (git-ignored — back up privately)
@@ -301,7 +315,7 @@ All GPU scene pipelines share 12 UBO slots (stride aligned to `minUniformBufferO
 
 - Core effects follow the report's documented mechanisms (pattern RGB→Color Story→palette, 1-bit mask, sprite types, Zome layers, post-process parameters). Where the report marks implementation detail as unknown, this app chooses a clean, working implementation and does not claim it is the original application's private code.
 - G.1–G.10 are explicitly *proposed* in the report, not features documented in the original application. This app implements them as real-time prototypes; **Dreamweave** is the procedural approximation described in Appendix G.9 and performs no neural inference.
-- **Music reactivity:** the audio A/A1–A3 signals are synthesised from the BPM clock, beat pulse and motion/energy state (the report notes audio-reactivity details conflict across versions of the original application). No microphone capture is used; OSC/network inputs are not implemented.
+- **Music reactivity:** `SYNTH` mode synthesises A/A1–A3 from the BPM clock, beat pulse and motion/energy state; `MIC` and `FILE` modes replace those synthetic bands with live on-device FFT analysis (level, bass, mid, treble and bass-onset beat). The analysis is an approximation tuned for visual response, not a calibrated audio meter; `Visualizer` capture rate is device-dependent, and no OSC/network inputs are implemented. Audio never leaves the device and no INTERNET permission is requested.
 - **Sensors:** a phone/emulator rotation-vector + gyro + accelerometer stack replaces VR controller wands; drag/pointer input stands in for nozzle/trigger. The sensor model still maps to V/Reversal/Smoothness/Alchemy exactly in spirit with the report's gesture parameter vocabulary.
 - **Performance:** the emulator is a CPU SwiftShader Vulkan device. Real numbers printed in HUD/logcat (`perf effect=… fps=…`) on the shared test host were roughly 9–14 fps for lighter effects and 4–9 fps for the heaviest frontier effects at the software tiers; physical Vulkan GPUs use 0.72–0.86 internal render scales and native hardware rasterisation. The adaptive software tiers are deliberately conservative so sensors, controls and VR modes remain usable under emulation.
 
@@ -311,11 +325,11 @@ All GPU scene pipelines share 12 UBO slots (stride aligned to `minUniformBufferO
 
 - Offline release build via `./scripts/publish_release.sh` (`./gradlew --offline assembleRelease bundleRelease`) → `BUILD SUCCESSFUL`.
 - `apksigner verify --verbose --print-certs` → Verifies, APK Signature Scheme v2 true, RSA 4096, 1 signer, certificate DN `CN=Amazing VR, OU=Release, O=Amazing, L=Local, ST=Local, C=US`, cert SHA-256 `28b11141fd6c074290500d8e635adf783296cd8cc0c38924ffab9eeec5d859f9`.
-- `zipalign -c 4` → OK. Manifest has no `debuggable` attribute; `aapt dump badging` confirms package `com.amazingvr.app`, label `Amazing`, versionName `1.1.0`, versionCode `2`; packaged native libraries are `lib/arm64-v8a/libamazing.so` and `lib/x86_64/libamazing.so`.
-- APK asset scan (manifest, dex, resources, native libraries) confirms no legacy branding strings remain. The preserved 28 compiled SPIR-V shader binaries are unchanged.
-- Byte-identical check: `amazing-v1.1.0.apk` and `amazing-latest.apk` share SHA-256 `3127407535f1ead05e42a362f1b4fd476873c58b2218e5feb4e4cbea446d56e2`; `SHA256SUMS` also lists the signed `amazing-v1.1.0.aab`.
-- Runtime smoke testing on an emulator was not re-run for this identifier-only rebrand build (no emulator was attached in this environment); earlier runtime verification on the previous build is recorded in §8.
-- Release artifacts: `releases/amazing-v1.1.0.apk`, `releases/amazing-latest.apk`, `releases/amazing-v1.1.0.aab`, `releases/SHA256SUMS`, `releases/RELEASE_NOTES.md` — attached to GitHub Release `v1.1.0`.
+- `zipalign -c 4` → OK. Manifest has no `debuggable` attribute; `aapt dump badging` confirms package `com.amazingvr.app`, label `Amazing`, versionName `1.2.0`, versionCode `3`, native ABIs `arm64-v8a` + `x86_64`; `aapt dump permissions` lists only the optional `android.permission.RECORD_AUDIO`.
+- APK contents verified: `lib/arm64-v8a/libamazing.so`, `lib/x86_64/libamazing.so`, 28 compiled SPIR-V shaders and 17 WebP scene thumbnails (`assets/thumbs/`); asset scan confirms no legacy branding strings remain.
+- Byte-identical check: `amazing-v1.2.0.apk` and `amazing-latest.apk` share SHA-256 `08ceade3e0debf38df988c2f52f489b2f76f4caefe3abece68cbc0a347b6f4bd`; `SHA256SUMS` also lists the signed `amazing-v1.2.0.aab`.
+- Interactive runtime testing (microphone/file picker, Visualizer FFT, gaze dwell menu on a live emulator) was **not** repeated for this build because the shared emulator was in use by another task. Compile, packaging, manifest/permission, thumbnail-asset, signature and checksum checks passed; earlier runtime verification of the base renderer/VR/UI is recorded in §8. Runtime tuning of mic gain, visualizer capture rate and gaze dwell may need device feedback.
+- Release artifacts: `releases/amazing-v1.2.0.apk`, `releases/amazing-latest.apk`, `releases/amazing-v1.2.0.aab`, `releases/SHA256SUMS`, `releases/RELEASE_NOTES.md` — attached to GitHub Release `v1.2.0`.
 
 ## 8. Earlier debug verification log (performed on `emulator-5554`)
 
@@ -323,7 +337,7 @@ All GPU scene pipelines share 12 UBO slots (stride aligned to `minUniformBufferO
 - All 17 effects were selected via the carousel; each rendered, and logcat confirmed `effect -> N` transitions. Clean captures for the creative effects are in `docs/screenshots/`.
 - HUD verified: sensor labels `ROT+VEC · GYRO · ACCEL · LINEAR`; yaw/pitch, gyro/acc and energy bars update live.
 - Sensor test: setting emulator gyroscope to 2.2 rad/s + tilting gravity/magnetic field changed HUD to `GYRO 2.2 / YAW +21°`, camera rotated, heat rose; reversing gyro to −2.4 and shaking acceleration produced `MASS 0.56`, `ACC 11.2`, demonstrating reversal detection and motion modulation.
-- VR: stereo split-screen with per-eye projection, IPD, barrel pre-distortion, chromatic fringes; auto-hide produced a clean SBS frame; canvas tap restored the UI.
+- VR (earlier builds): stereo split-screen with per-eye projection, IPD, barrel pre-distortion, chromatic fringes; auto-hide produced a clean SBS frame; canvas tap restored the UI. v1.2.0 replaces auto-hide with the gaze scene menu described above.
 - 360° and fulldome: rendered from the 6-face cubemap capture and reprojected correctly (screenshots `20_output_360_equirect.png`, `21_output_fulldome.png`).
 - Controls: sliders update labels & native params (Time Dilation drag verified at 0.43×); `MIRROR`, `DEPTH`, `LUT` toggles visibly fold and grade the frame; `PALETTE` cycles Color Story and disables auto-cycling; `AUTO TOUR` advanced 0→1→2 effects automatically in logcat.
 - `HIDE` / canvas-tap restores UI; `RESET` recentres camera and energies.
