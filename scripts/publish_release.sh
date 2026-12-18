@@ -43,8 +43,8 @@ fi
 echo "debuggable: false (OK)"
 
 mkdir -p releases
-# Remove legacy long-form artifact names so releases/ only holds the distribution set.
-rm -f releases/MicrodoseVulkanLab-*-release.apk releases/MicrodoseVulkanLab-*-release.aab
+# Keep only the current release's versioned artifacts plus the latest alias.
+find releases -maxdepth 1 -type f \( -name 'amazing-v*.apk' -o -name 'amazing-v*.aab' \) ! -name "$APK_NAME" ! -name "$AAB_NAME" -delete
 cp "$APK_SRC" "releases/$APK_NAME"
 cp "$APK_SRC" "releases/$APK_LATEST"
 cp "$AAB_SRC" "releases/$AAB_NAME"

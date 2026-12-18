@@ -3,7 +3,7 @@
 #include <cstring>
 #include <algorithm>
 
-namespace microdose {
+namespace amazing {
 
 // ===========================================================================
 // Gray-Scott reaction-diffusion
@@ -596,4 +596,4 @@ void generatePatternTexture(int index, int w, int h, std::vector<uint8_t>& rgba)
     }
 }
 
-} // namespace microdose
+} // namespace amazing

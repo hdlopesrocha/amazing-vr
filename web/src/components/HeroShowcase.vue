@@ -99,9 +99,9 @@ onBeforeUnmount(() => {
         </h1>
 
         <p class="hero__lead" v-reveal="120">
-          Microdose Vulkan Lab turns the rendering architecture of the Microdose VR report into a
-          sensor-reactive native app: <strong>17 real-time effects</strong>, all ten Creative Frontiers,
-          stereo VR, 360° and fulldome output — rendered by hand-written Vulkan, not an engine.
+          Amazing turns the architecture of the reference rendering report into a sensor-reactive
+          native app: <strong>17 real-time effects</strong>, all ten Creative Frontiers, stereo VR, 360°
+          and fulldome output — rendered by hand-written Vulkan, not an engine.
         </p>
 
         <div class="hero__actions" v-reveal="180">

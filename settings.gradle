@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = 'MicrodoseVulkanLab'
+rootProject.name = 'Amazing'
 include ':app'

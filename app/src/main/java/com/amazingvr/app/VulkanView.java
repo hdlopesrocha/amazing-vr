@@ -1,4 +1,4 @@
-package com.amazingvr.microdose;
+package com.amazingvr.app;
 
 import android.content.Context;
 import android.content.res.AssetManager;

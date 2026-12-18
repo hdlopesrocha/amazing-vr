@@ -1,6 +1,6 @@
-# Microdose Vulkan Lab
+# Amazing
 
-A **native Android Vulkan app** derived from the *Microdose VR: Rendering Architecture, Visual Effects and Shading Techniques* report. It turns the report's documented rendering architecture, visual-effects catalogue, modulation model, materials, post-process stack, output modes and ten proposed **Creative Frontiers** effects into a single real-time, sensor-reactive instrument.
+A **native Android Vulkan app** built around the rendering-architecture, visual-effects, modulation, material, post-process and output-mode ideas documented in the reference technical report. It turns those ideas and ten proposed **Creative Frontiers** effects into a single real-time, sensor-reactive instrument called **Amazing**.
 
 - **Renderer:** hand-written C++20 + raw Vulkan 1.1 (`app/src/main/cpp`), no engine, no game framework, no GPU compute extension required.
 - **Platform layer:** Java (`MainActivity`, `ControlOverlay`, `SensorController`, `VulkanView`, `NativeBridge`).
@@ -14,49 +14,49 @@ A **native Android Vulkan app** derived from the *Microdose VR: Rendering Archit
 
 ## 1. Run it
 
-### Published release (v1.0.0 — signed, GitHub Releases + GitHub Pages)
+### Published release (v1.1.0 — signed, GitHub Releases + GitHub Pages)
 
 - **Web showcase (GitHub Pages):** <https://hdlopesrocha.github.io/amazing-vr/>
-- **GitHub Release:** <https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.0.0>
-- **Source repository:** <https://github.com/hdlopesrocha/amazing-vr> (`master`, tag `v1.0.0`) · published site branch: `gh-pages`
+- **GitHub Release:** <https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.1.0>
+- **Source repository:** <https://github.com/hdlopesrocha/amazing-vr> (`master`, tag `v1.1.0`) · published site branch: `gh-pages`
 - **Always-latest APK:** <https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk>
-- **Versioned APK:** <https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.0.0/amazing-v1.0.0.apk>
+- **Versioned APK:** <https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.1.0/amazing-v1.1.0.apk>
 
 Release assets (staged in `releases/`, attached to the GitHub Release, and linked from the web app):
 
 | Asset | Purpose |
 |---|---|
-| `amazing-v1.0.0.apk` | Signed, zipaligned APK pinned to this release (1.23 MB) |
+| `amazing-v1.1.0.apk` | Signed, zipaligned APK pinned to this release (1.23 MB) |
 | `amazing-latest.apk` | Byte-identical “latest” alias; `/releases/latest/download/amazing-latest.apk` always resolves to the newest release |
-| `amazing-v1.0.0.aab` | Signed Android App Bundle for Play Console upload (1.02 MB) |
+| `amazing-v1.1.0.aab` | Signed Android App Bundle for Play Console upload (1.02 MB) |
 | `SHA256SUMS` / `RELEASE_NOTES.md` | Checksums and release notes |
 
 ```bash
 # install the published APK
-curl -L -o amazing-v1.0.0.apk \
-  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.0.0/amazing-v1.0.0.apk
-adb install -r amazing-v1.0.0.apk
-adb shell am start -n com.amazingvr.microdose/.MainActivity
+curl -L -o amazing-v1.1.0.apk \
+  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.1.0/amazing-v1.1.0.apk
+adb install -r amazing-v1.1.0.apk
+adb shell am start -n com.amazingvr.app/.MainActivity
 ```
 
 Release details:
 
-- `versionName 1.0.0`, `versionCode 1`, `minSdk 28`, `targetSdk 35`, ABIs `arm64-v8a` + `x86_64`, `debuggable=false`.
+- `versionName 1.1.0`, `versionCode 2`, `minSdk 28`, `targetSdk 35`, ABIs `arm64-v8a` + `x86_64`, `debuggable=false`.
 - Signed with APK Signature Scheme v2 (RSA 4096), zipalign 4-byte verified.
-- APK signer cert SHA-256: `5f352457ac2a8d127fb90d10104f646852144dbaef585424348de17c10390d13`.
-- APK SHA-256: `26c807b5e21ea79b2a9023926d88c9868a2553955a7998d23dc7d53a3a84c860` (both `amazing-v1.0.0.apk` and `amazing-latest.apk`).
-- Signing key: `keystore/microdose-release.jks` (alias `microdose`); credentials: `keystore.properties`. Both are excluded from version control via `.gitignore` — **back them up** and keep them private; use the same key for every future update. The signed release binaries in `releases/` are committed so the CI release workflow never needs the signing key.
+- APK signer cert SHA-256: `28b11141fd6c074290500d8e635adf783296cd8cc0c38924ffab9eeec5d859f9`.
+- APK SHA-256: `3127407535f1ead05e42a362f1b4fd476873c58b2218e5feb4e4cbea446d56e2` (both `amazing-v1.1.0.apk` and `amazing-latest.apk`).
+- Signing key: `keystore/amazing-release.jks` (alias `amazing`); credentials: `keystore.properties`. Both are excluded from version control via `.gitignore` — **back them up** and keep them private; use the same key for every future update. The signed release binaries in `releases/` are committed so the CI release workflow never needs the signing key.
 
 Reproduce or refresh the release package after changes:
 
 ```bash
 ./scripts/build_shaders.sh     # only if shaders/ changed
-./scripts/publish_release.sh   # build + verify + stage amazing-v1.0.0.apk, amazing-latest.apk, amazing-v1.0.0.aab, SHA256SUMS
-git add releases && git commit -m "release: v1.0.0" && git tag v1.0.0
+./scripts/publish_release.sh   # build + verify + stage amazing-v1.1.0.apk, amazing-latest.apk, amazing-v1.1.0.aab, SHA256SUMS
+git add releases && git commit -m "release: v1.1.0" && git tag v1.1.0
 git push origin master --tags
 ```
 
-- Pushing tag `v*` triggers **`.github/workflows/release.yml` (Release APK)**, which verifies the staged assets and creates/updates the GitHub Release with `amazing-v1.0.0.apk`, `amazing-latest.apk`, `amazing-v1.0.0.aab` and `SHA256SUMS`.
+- Pushing tag `v*` triggers **`.github/workflows/release.yml` (Release APK)**, which verifies the staged assets and creates/updates the GitHub Release with `amazing-v1.1.0.apk`, `amazing-latest.apk`, `amazing-v1.1.0.aab` and `SHA256SUMS`.
 - Pushing `master` triggers **`.github/workflows/pages.yml` (Deploy Vue showcase)**, which builds the Vue app and force-pushes the static bundle to `gh-pages`. GitHub Pages (Settings → Pages → Deploy from a branch → `gh-pages` / root) publishes it at <https://hdlopesrocha.github.io/amazing-vr/>.
 
 ### Debug build
@@ -67,7 +67,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ```bash
 adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
-adb -s emulator-5554 shell am start -n com.amazingvr.microdose/.MainActivity
+adb -s emulator-5554 shell am start -n com.amazingvr.app/.MainActivity
 ```
 
 The app is landscape (`sensorLandscape`), full-screen, immersive and keeps the screen on.
@@ -124,7 +124,7 @@ A companion **Vue 3 + Vite** landing site lives in `web/` and is published to Gi
   ```
 - **Download from the web app:** the **Download APK** buttons link to GitHub Releases:
   - Header/hero → `https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk`
-  - Download panel → versioned `amazing-v1.0.0.apk`, latest alias `amazing-latest.apk`, AAB `amazing-v1.0.0.aab`, `SHA256SUMS`, release notes.
+  - Download panel → versioned `amazing-v1.1.0.apk`, latest alias `amazing-latest.apk`, AAB `amazing-v1.1.0.aab`, `SHA256SUMS`, release notes.
   The APK/AAB are hosted on GitHub Releases rather than duplicated inside GitHub Pages. `web/scripts/sync-assets.mjs` verifies the staged artifacts against `SHA256SUMS`, keeps `amazing-latest.apk` byte-identical to the versioned APK, and generates `web/public/downloads/release.json` (version, sizes, hashes, signer cert, GitHub URLs) which the site fetches at runtime.
 - **Content:** hero with auto-advancing 6-effect carousel and APK CTA; full 17-effect explorer with filter tabs and detail modal (report basis, mechanism bullets, systems); sensor-lab section with copyable ADB commands and an interactive simulated telemetry instrument (spin/reversal/shake/settle); four output modes + post chain; five-stage frame graph, implementation stats and scope caveats; download panel with pinned/latest APK, AAB, SHA-256 copy, signer fingerprint, install steps and controls preview. Fully responsive, keyboard accessible, reduced-motion aware.
 - **Images:** 17 clean captures (2400×1080 on the dev machine, git-ignored under `docs/screenshots/hd/`) are converted by `python3 scripts/optimize_web_images.py` into ~1.3 MB of committed WebP derivatives in `docs/screenshots/web/`; website verification captures live in `docs/web/`. Details in `web/README.md`.
@@ -263,7 +263,7 @@ shaders/
   bright.frag/blur.frag soft-knee threshold + separable 9-tap Gaussian for the two-level bloom chain
   post.frag           final composite (compiled as postFlat with -DPOST_CUBE=0 and postCube with =1)
 app/src/main/assets/shaders/   compiled SPIR-V (stage5..16, postFlat, postCube, etc.)
-app/src/main/java/com/amazingvr/microdose/
+app/src/main/java/com/amazingvr/app/
   MainActivity.java    lifecycle, immersive mode, state, params, auto tour, palette, sensor bridge
   ControlOverlay.java  programmatic glass UI: cards, carousel, mode/tool rows, HUD, energy bars, beat dot, controls drawer
   SensorController.java sensor registration + display-rotation remapping + 60 Hz JNI throttle
@@ -271,15 +271,15 @@ app/src/main/java/com/amazingvr/microdose/
   NativeBridge.java    JNI declarations
 .github/workflows/           release.yml (GitHub Release APK) + pages.yml (build → gh-pages → Pages)
 scripts/build_shaders.sh     GLSL → SPIR-V compiler (per-effect stage variants, two post variants)
-scripts/publish_release.sh   build + verify + stage amazing-v1.0.0.apk / amazing-latest.apk / amazing-v1.0.0.aab
+scripts/publish_release.sh   build + verify + stage amazing-v1.1.0.apk / amazing-latest.apk / amazing-v1.1.0.aab
 scripts/optimize_web_images.py  HD PNG captures → WebP derivatives for the Vue site
-releases/                    amazing-v1.0.0.apk, amazing-latest.apk, amazing-v1.0.0.aab, SHA256SUMS, RELEASE_NOTES.md (committed)
+releases/                    amazing-v1.1.0.apk, amazing-latest.apk, amazing-v1.1.0.aab, SHA256SUMS, RELEASE_NOTES.md (committed)
 docs/screenshots/            emulator captures (1600×720 originals, web/ WebP derivatives; hd/ local only)
 docs/web/                    Vue site preview captures (desktop + mobile)
 keystore/, keystore.properties  release signing key + credentials (git-ignored — back up privately)
 web/                         Vue 3 + Vite showcase & download site (see web/README.md)
   src/                       App.vue, components, data/effects.js, styles, utils
-  scripts/sync-assets.mjs    copies releases + WebP screenshots into public/, writes release.json
+  scripts/sync-assets.mjs    copies WebP screenshots into public/, verifies release hashes, writes release.json
   public/                    generated media/downloads + favicon (git-ignored)
   dist/                      static production build (git-ignored; npm run build)
 ```
@@ -299,9 +299,9 @@ All GPU scene pipelines share 12 UBO slots (stride aligned to `minUniformBufferO
 
 ### Evidence & honesty notes
 
-- Core effects follow the report's documented mechanisms (pattern RGB→Color Story→palette, 1-bit mask, sprite types, Zome layers, post-process parameters). Where the report marks implementation detail as unknown, this app chooses a clean, working implementation and does not claim it is Microdose's private code.
-- G.1–G.10 are explicitly *proposed* in the report, not documented Microdose features. This app implements them as real-time prototypes; **Dreamweave** is the procedural approximation described in Appendix G.9 and performs no neural inference.
-- **Music reactivity:** the audio A/A1–A3 signals are synthesised from the BPM clock, beat pulse and motion/energy state (the report notes audio-reactivity details conflict across Microdose versions). No microphone capture is used; OSC/network inputs are not implemented.
+- Core effects follow the report's documented mechanisms (pattern RGB→Color Story→palette, 1-bit mask, sprite types, Zome layers, post-process parameters). Where the report marks implementation detail as unknown, this app chooses a clean, working implementation and does not claim it is the original application's private code.
+- G.1–G.10 are explicitly *proposed* in the report, not features documented in the original application. This app implements them as real-time prototypes; **Dreamweave** is the procedural approximation described in Appendix G.9 and performs no neural inference.
+- **Music reactivity:** the audio A/A1–A3 signals are synthesised from the BPM clock, beat pulse and motion/energy state (the report notes audio-reactivity details conflict across versions of the original application). No microphone capture is used; OSC/network inputs are not implemented.
 - **Sensors:** a phone/emulator rotation-vector + gyro + accelerometer stack replaces VR controller wands; drag/pointer input stands in for nozzle/trigger. The sensor model still maps to V/Reversal/Smoothness/Alchemy exactly in spirit with the report's gesture parameter vocabulary.
 - **Performance:** the emulator is a CPU SwiftShader Vulkan device. Real numbers printed in HUD/logcat (`perf effect=… fps=…`) on the shared test host were roughly 9–14 fps for lighter effects and 4–9 fps for the heaviest frontier effects at the software tiers; physical Vulkan GPUs use 0.72–0.86 internal render scales and native hardware rasterisation. The adaptive software tiers are deliberately conservative so sensors, controls and VR modes remain usable under emulation.
 
@@ -309,12 +309,13 @@ All GPU scene pipelines share 12 UBO slots (stride aligned to `minUniformBufferO
 
 ## 7. Verified release build
 
-- Clean offline build: `./gradlew --offline clean assembleDebug assembleRelease bundleRelease` → `BUILD SUCCESSFUL`.
-- `apksigner verify --verbose --print-certs` → Verifies, APK Signature Scheme v2 true, RSA 4096, 1 signer.
-- `zipalign -c 4` → OK. Manifest has no `debuggable` attribute; `extractNativeLibs=false`; version 1.0.0 (code 1).
-- Packaged shaders audited: 28 files = expected compiled set from `app/src/main/assets/shaders` with matching SHA-256 hashes; no stale `stage.frag.spv` / `post.frag.spv`.
-- Installed the signed release APK on Android 15 x86_64 emulator (`emulator-5554`, SwiftShader Vulkan 1.3, 2400×1080), launched, cycled all 17 effects via the carousel (`effect -> 1..16`, no crash / no Vulkan errors), and switched to VR stereo (`Render targets … stereo scene`, `mode=1`). `run-as com.amazingvr.microdose` rejected the package as non-debuggable.
-- Release artifacts: `releases/amazing-v1.0.0.apk`, `releases/amazing-latest.apk`, `releases/amazing-v1.0.0.aab`, `releases/SHA256SUMS`, `releases/RELEASE_NOTES.md` — attached to GitHub Release `v1.0.0`.
+- Offline release build via `./scripts/publish_release.sh` (`./gradlew --offline assembleRelease bundleRelease`) → `BUILD SUCCESSFUL`.
+- `apksigner verify --verbose --print-certs` → Verifies, APK Signature Scheme v2 true, RSA 4096, 1 signer, certificate DN `CN=Amazing VR, OU=Release, O=Amazing, L=Local, ST=Local, C=US`, cert SHA-256 `28b11141fd6c074290500d8e635adf783296cd8cc0c38924ffab9eeec5d859f9`.
+- `zipalign -c 4` → OK. Manifest has no `debuggable` attribute; `aapt dump badging` confirms package `com.amazingvr.app`, label `Amazing`, versionName `1.1.0`, versionCode `2`; packaged native libraries are `lib/arm64-v8a/libamazing.so` and `lib/x86_64/libamazing.so`.
+- APK asset scan (manifest, dex, resources, native libraries) confirms no legacy branding strings remain. The preserved 28 compiled SPIR-V shader binaries are unchanged.
+- Byte-identical check: `amazing-v1.1.0.apk` and `amazing-latest.apk` share SHA-256 `3127407535f1ead05e42a362f1b4fd476873c58b2218e5feb4e4cbea446d56e2`; `SHA256SUMS` also lists the signed `amazing-v1.1.0.aab`.
+- Runtime smoke testing on an emulator was not re-run for this identifier-only rebrand build (no emulator was attached in this environment); earlier runtime verification on the previous build is recorded in §8.
+- Release artifacts: `releases/amazing-v1.1.0.apk`, `releases/amazing-latest.apk`, `releases/amazing-v1.1.0.aab`, `releases/SHA256SUMS`, `releases/RELEASE_NOTES.md` — attached to GitHub Release `v1.1.0`.
 
 ## 8. Earlier debug verification log (performed on `emulator-5554`)
 

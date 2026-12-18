@@ -1,10 +1,10 @@
-# Microdose Vulkan Lab — Vue showcase & download site
+# Amazing — Vue showcase & download site
 
 A self-contained **Vue 3 + Vite** landing site that describes the native Android Vulkan app and links every download to its signed assets on **GitHub Releases**. It is a static build with no backend, published to GitHub Pages from the `gh-pages` branch.
 
 - **Live:** https://hdlopesrocha.github.io/amazing-vr/
 - **Repository:** https://github.com/hdlopesrocha/amazing-vr
-- **Release assets:** `amazing-v1.0.0.apk` (pinned), `amazing-latest.apk` (latest alias), `amazing-v1.0.0.aab`, `SHA256SUMS`.
+- **Release assets:** `amazing-v1.1.0.apk` (pinned), `amazing-latest.apk` (latest alias), `amazing-v1.1.0.aab`, `SHA256SUMS`.
 
 ![Desktop hero](../docs/web/hero.webp)
 
@@ -42,7 +42,7 @@ A preview server was left running while building this project at `http://localho
 |---|---|---|
 | `docs/screenshots/web/screens/*.webp` | `public/media/screens/` | 17 effects, 1920×864, ~20–95 KB each |
 | `docs/screenshots/web/outputs/*.webp` | `public/media/outputs/` | VR stereo, 360°, fulldome, controls drawer |
-| `releases/amazing-v<version>.apk`, `releases/amazing-latest.apk` | verified, linked via `release.json` | GitHub Release assets (`releases/download/v1.0.0/amazing-v1.0.0.apk`, `releases/latest/download/amazing-latest.apk`) |
+| `releases/amazing-v<version>.apk`, `releases/amazing-latest.apk` | verified, linked via `release.json` | GitHub Release assets (`releases/download/v1.1.0/amazing-v1.1.0.apk`, `releases/latest/download/amazing-latest.apk`) |
 | `releases/amazing-v<version>.aab` | verified, linked via `release.json` | signed App Bundle on the GitHub Release |
 | `releases/SHA256SUMS`, `releases/RELEASE_NOTES.md` | verified, linked via `release.json` | attached to the GitHub Release |
 | generated `public/downloads/release.json` | `public/downloads/` | version, sizes, SHA-256, signer cert, GitHub URLs — fetched at runtime |

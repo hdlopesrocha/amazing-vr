@@ -14,16 +14,16 @@ const year = new Date().getFullYear();
     <div class="container">
       <div class="footer__top">
         <div class="footer__brand">
-          <a href="#top" class="footer__logo" aria-label="Microdose Vulkan Lab — back to top">
+          <a href="#top" class="footer__logo" aria-label="Amazing — back to top">
             <LotusMark :size="40" />
             <span>
-              <b class="mono">MICRODOSE</b>
+              <b class="mono">AMAZING</b>
               <small class="mono">// VULKAN LAB</small>
             </span>
           </a>
           <p class="footer__blurb">
-            A native Android Vulkan instrument for light, motion and computation. Built from first
-            principles as an independent prototype based on the Microdose VR rendering technical report.
+            Amazing is a native Android Vulkan instrument for light, motion and computation. Built
+            from first principles as an independent real-time rendering prototype.
           </p>
           <span class="footer__pill mono"><ShieldCheck :size="13" /> v{{ release.version }} · signed release · 0 permissions</span>
         </div>
@@ -68,12 +68,12 @@ const year = new Date().getFullYear();
 
       <div class="footer__bottom">
         <p>
-          Independent research prototype. Not affiliated with Microdose VR. Screenshots are captures of the
-          app running on an Android 15 emulator. Creative Frontiers G.1–G.10 are proposed effects from the
-          report; Dreamweave is a procedural approximation, not neural output.
+          Independent research prototype. Screenshots are captures of the app running on an Android 15
+          emulator. Creative Frontiers G.1–G.10 are proposed experimental effects; Dreamweave is a
+          procedural approximation, not neural output.
         </p>
         <div class="footer__meta">
-          <span class="mono">© {{ year }} Microdose Vulkan Lab</span>
+          <span class="mono">© {{ year }} Amazing</span>
           <a href="#top" class="footer__top-link mono">BACK TO TOP <ArrowUp :size="13" /></a>
         </div>
       </div>

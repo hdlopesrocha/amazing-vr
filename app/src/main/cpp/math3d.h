@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 
-namespace microdose {
+namespace amazing {
 
 constexpr float kPi = 3.14159265358979323846f;
 constexpr float kTau = 6.28318530717958647692f;
@@ -197,4 +197,4 @@ inline Vec3 hash31(float n) {
     return {hash11(n * 1.13f + 0.3f), hash11(n * 2.71f + 4.2f), hash11(n * 4.37f + 9.1f)};
 }
 
-} // namespace microdose
+} // namespace amazing

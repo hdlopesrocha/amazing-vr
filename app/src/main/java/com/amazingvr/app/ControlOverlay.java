@@ -1,4 +1,4 @@
-package com.amazingvr.microdose;
+package com.amazingvr.app;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -203,7 +203,7 @@ public final class ControlOverlay extends FrameLayout {
         LinearLayout topRow = new LinearLayout(getContext());
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView logo = text("MICRODOSE", 10f, COL_ACCENT, tfMono);
+        TextView logo = text("AMAZING", 10f, COL_ACCENT, tfMono);
         logo.setLetterSpacing(0.14f);
         TextView slash = text(" // ", 10f, COL_MUTED, tfMonoReg);
         TextView lab = text("VULKAN LAB", 10f, COL_GOLD, tfMono);

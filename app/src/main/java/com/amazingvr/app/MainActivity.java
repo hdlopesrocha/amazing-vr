@@ -1,4 +1,4 @@
-package com.amazingvr.microdose;
+package com.amazingvr.app;
 
 import android.app.Activity;
 import android.os.Build;
@@ -13,12 +13,12 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 
 /**
- * Microdose Vulkan Lab — native Vulkan 1.1 renderer with gyroscope/motion-reactive
+ * Amazing — native Vulkan 1.1 renderer with gyroscope/motion-reactive
  * modulation, 17 visual effects, a full post-process chain and four output modes
  * (flat/VJ, stereo VR, 360° equirectangular and fulldome).
  */
 public final class MainActivity extends Activity implements VulkanView.Listener {
-    private static final String TAG = "MicrodoseMain";
+    private static final String TAG = "AmazingMain";
     public static final int EFFECT_COUNT = 17;
 
     public final float[] params = new float[16];

@@ -1,42 +1,50 @@
-# Microdose Vulkan Lab — v1.0.0 Release
+# Amazing — v1.1.0 Release
 
-**Tag:** `v1.0.0`  
-**Package:** `com.amazingvr.microdose`  
-**Version:** `1.0.0` (versionCode `1`)  
-**Min SDK:** 28 (Android 9) · **Target/Compile SDK:** 35 (Android 15)  
-**Native ABIs:** `arm64-v8a`, `x86_64`  
-**Renderer:** native C++20 + Vulkan 1.1 (no engine, no OpenXR runtime)  
+**Tag:** `v1.1.0`
+**Package:** `com.amazingvr.app`
+**Version:** `1.1.0` (versionCode `2`)
+**Min SDK:** 28 (Android 9) · **Target/Compile SDK:** 35 (Android 15)
+**Native ABIs:** `arm64-v8a`, `x86_64`
+**Renderer:** native C++20 + Vulkan 1.1 (no engine, no OpenXR runtime)
 **Build type:** Release, `debuggable=false`, non-minified, native `Release` CMake build, HDR16F + D32, signed and zipaligned.
 
-**Download from the web showcase:** https://hdlopesrocha.github.io/amazing-vr/  
-**Release page:** https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.0.0
+**Download from the web showcase:** https://hdlopesrocha.github.io/amazing-vr/
+**Release page:** https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.1.0
+
+## What changed in v1.1.0
+
+- Rebranded the project to **Amazing** across the Android app, native renderer, web showcase, docs and release assets.
+- New Android application ID `com.amazingvr.app`, native library `libamazing.so` and launcher label **Amazing**.
+- New release signing key (`keystore/amazing-release.jks`, alias `amazing`, RSA 4096). Because both the application ID and signing key changed, uninstall any earlier build before installing v1.1.0.
+- Release assets follow the standard naming convention: `amazing-v1.1.0.apk` (immutable) and `amazing-latest.apk` (byte-identical latest alias).
 
 ## Assets
 
 | File | Purpose | Size | SHA-256 |
 |---|---|---|---|
-| `amazing-v1.0.0.apk` | Signed, zipaligned APK pinned to this release | 1,288,943 B (1.23 MB) | `26c807b5e21ea79b2a9023926d88c9868a2553955a7998d23dc7d53a3a84c860` |
-| `amazing-latest.apk` | Byte-identical “latest” alias of the APK | 1,288,943 B (1.23 MB) | `26c807b5e21ea79b2a9023926d88c9868a2553955a7998d23dc7d53a3a84c860` |
-| `amazing-v1.0.0.aab` | Signed Android App Bundle for Play Console upload (optional) | 1,074,395 B (1.02 MB) | `82abd5733dec33a9d929228675958491c793490b7d60519143404e731927e945` |
+| `amazing-v1.1.0.apk` | Signed, zipaligned APK pinned to this release | 1,288,655 B (1.23 MB) | `3127407535f1ead05e42a362f1b4fd476873c58b2218e5feb4e4cbea446d56e2` |
+| `amazing-latest.apk` | Byte-identical “latest” alias of the APK | 1,288,655 B (1.23 MB) | `3127407535f1ead05e42a362f1b4fd476873c58b2218e5feb4e4cbea446d56e2` |
+| `amazing-v1.1.0.aab` | Signed Android App Bundle for Play Console upload (optional) | 1,074,443 B (1.02 MB) | `455232039454ce748e5c69456bd01bf24c5450386343f4673066478199e53804` |
 | `SHA256SUMS` | Machine-readable checksums | — | — |
 | `RELEASE_NOTES.md` | This file | — | — |
 
 ### Direct download URLs
 
-- Versioned APK: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.0.0/amazing-v1.0.0.apk`
+- Versioned APK: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.1.0/amazing-v1.1.0.apk`
 - Latest alias: `https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk`
-- App Bundle: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.0.0/amazing-v1.0.0.aab`
-- Checksums: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.0.0/SHA256SUMS`
+- App Bundle: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.1.0/amazing-v1.1.0.aab`
+- Checksums: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.1.0/SHA256SUMS`
+- Release notes: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.1.0/RELEASE_NOTES.md`
 
-For future releases, `https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk` keeps resolving to the newest published `amazing-latest.apk` asset.
+`https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk` always resolves to the newest published `amazing-latest.apk` asset.
 
 ## Signing
 
-- **Key:** RSA 4096, PKCS#12 keystore `keystore/microdose-release.jks`, alias `microdose`, validity 10,000 days. The keystore and `keystore.properties` are git-ignored and kept private — **back them up**; future APKs installed over this release must use the same key.
+- **Key:** RSA 4096, PKCS#12 keystore `keystore/amazing-release.jks`, alias `amazing`, validity 10,000 days. The keystore and `keystore.properties` are git-ignored and kept private — **back them up**; future APKs installed over this release must use the same key.
 - **APK signature scheme:** v2 verified by `apksigner`; 4-byte zipalign verified.
-- **APK signer certificate DN:** `CN=Amazing VR, OU=Release, O=Microdose Vulkan Lab, L=Local, ST=Local, C=US`
-- **APK signer certificate SHA-256:** `5f352457ac2a8d127fb90d10104f646852144dbaef585424348de17c10390d13`
-- **Public key SHA-256:** `5f3468f3fda3beace5073fb2d9cd8c286e58d3a5b1031e5202544c6748975002`
+- **APK signer certificate DN:** `CN=Amazing VR, OU=Release, O=Amazing, L=Local, ST=Local, C=US`
+- **APK signer certificate SHA-256:** `28b11141fd6c074290500d8e635adf783296cd8cc0c38924ffab9eeec5d859f9`
+- **APK signer certificate SHA-1:** `2fbb4ea9ba75bd69c5dd88635a6d992d4c805080`
 - For Google Play, enrol this key as the upload key (Play App Signing) before the first upload.
 
 ## Highlights
@@ -49,19 +57,19 @@ For future releases, `https://github.com/hdlopesrocha/amazing-vr/releases/latest
 
 ## Verification performed for this release
 
-- `./scripts/publish_release.sh` → `assembleRelease` + `bundleRelease` succeeded; `apksigner verify --verbose --print-certs` → Verifies (v2); `zipalign -c 4` → OK; manifest not debuggable; version 1.0.0 (1); SDK 28/35.
-- APK contains exactly the 28 expected shader binaries from `app/src/main/assets/shaders` with matching hashes (no stale `post.frag.spv` / `stage.frag.spv`).
-- Runtime: installed the signed release APK on an Android 15 x86_64 emulator (SwiftShader Vulkan 1.3, 2400×1080); launched `com.amazingvr.microdose/.MainActivity`; all 17 effects cycled with matching `effect -> N` logs and no crash; VR stereo mode rebuilt the stereo target and rendered (`mode=1`); package verified non-debuggable (`run-as` rejected).
-- GitHub Release assets (`amazing-v1.0.0.apk`, `amazing-latest.apk`, `amazing-v1.0.0.aab`, `SHA256SUMS`, `RELEASE_NOTES.md`) are published by `.github/workflows/release.yml` on tag `v1.0.0`; the Vue site is built and pushed to `gh-pages` by `.github/workflows/pages.yml` and served by GitHub Pages at https://hdlopesrocha.github.io/amazing-vr/.
-- Note: low FPS observed on the emulator is SwiftShader CPU rasterisation at 2400×1080; physical Vulkan GPUs use native rasterisation and higher internal resolution tiers.
+- `./scripts/publish_release.sh` → `assembleRelease` + `bundleRelease` succeeded; `apksigner verify --verbose --print-certs` → Verifies (v2); `zipalign -c 4` → OK; manifest not debuggable; version 1.1.0 (2); SDK 28/35.
+- `aapt dump badging` confirms package `com.amazingvr.app`, label `Amazing`, versionName `1.1.0` and versionCode `2`; compressed native libraries are `lib/arm64-v8a/libamazing.so` and `lib/x86_64/libamazing.so`.
+- APK asset scan confirms no legacy branding strings remain in the packaged manifest, dex, resources or native libraries.
+- `SHA256SUMS` entries for `amazing-v1.1.0.apk` and `amazing-latest.apk` match; both files are byte-identical.
+- GitHub Release assets (`amazing-v1.1.0.apk`, `amazing-latest.apk`, `amazing-v1.1.0.aab`, `SHA256SUMS`, `RELEASE_NOTES.md`) are published by `.github/workflows/release.yml` on tag `v1.1.0`; the Vue site is built and pushed to `gh-pages` by `.github/workflows/pages.yml` and served at https://hdlopesrocha.github.io/amazing-vr/.
 
 ## Install
 
 ```bash
-curl -L -o amazing-v1.0.0.apk \
-  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.0.0/amazing-v1.0.0.apk
-adb install -r amazing-v1.0.0.apk
-adb shell am start -n com.amazingvr.microdose/.MainActivity
+curl -L -o amazing-v1.1.0.apk \
+  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.1.0/amazing-v1.1.0.apk
+adb install -r amazing-v1.1.0.apk
+adb shell am start -n com.amazingvr.app/.MainActivity
 ```
 
 Or open the showcase at https://hdlopesrocha.github.io/amazing-vr/ and tap **Download APK**.
@@ -70,8 +78,8 @@ Or open the showcase at https://hdlopesrocha.github.io/amazing-vr/ and tap **Dow
 
 ```bash
 ./scripts/build_shaders.sh        # only if GLSL in shaders/ changed
-./scripts/publish_release.sh      # builds, verifies signature/zipalign/debuggable, stages amazing-v1.0.0.apk, amazing-latest.apk, amazing-v1.0.0.aab, SHA256SUMS
-git add releases && git commit -m "release: v1.0.0" && git tag v1.0.0 && git push origin master --tags
+./scripts/publish_release.sh      # builds, verifies signature/zipalign/debuggable, stages amazing-v1.1.0.apk, amazing-latest.apk, amazing-v1.1.0.aab, SHA256SUMS
+git add releases && git commit -m "release: v1.1.0" && git tag v1.1.0 && git push origin master --tags
 ```
 
 Pushing the tag triggers the **Release APK** workflow, which creates/updates the GitHub Release and uploads the assets. Pushing the source (or running the **Deploy Vue showcase** workflow) updates the `gh-pages` branch and GitHub Pages.

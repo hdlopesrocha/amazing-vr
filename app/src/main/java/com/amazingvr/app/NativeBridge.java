@@ -1,4 +1,4 @@
-package com.amazingvr.microdose;
+package com.amazingvr.app;
 
 import android.content.res.AssetManager;
 import android.view.Surface;
@@ -6,7 +6,7 @@ import android.view.Surface;
 /** JNI entry points into the native Vulkan renderer. */
 public final class NativeBridge {
     static {
-        System.loadLibrary("microdose");
+        System.loadLibrary("amazing");
     }
 
     private NativeBridge() {}

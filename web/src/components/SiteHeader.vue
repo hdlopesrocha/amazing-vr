@@ -75,10 +75,10 @@ onBeforeUnmount(() => {
 <template>
   <header class="header" :class="{ 'is-scrolled': scrolled, 'is-open': menuOpen }">
     <div class="container header__inner">
-      <a href="#top" class="brand" aria-label="Microdose Vulkan Lab — back to top" @click="closeMenu">
+      <a href="#top" class="brand" aria-label="Amazing — back to top" @click="closeMenu">
         <LotusMark :size="38" />
         <span class="brand__text">
-          <span class="brand__name">MICRODOSE</span>
+          <span class="brand__name">AMAZING</span>
           <span class="brand__sub"><i>//</i> VULKAN LAB</span>
         </span>
       </a>

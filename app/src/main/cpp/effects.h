@@ -3,7 +3,7 @@
 #include <vector>
 #include "math3d.h"
 
-namespace microdose {
+namespace amazing {
 
 // ---------------------------------------------------------------------------
 // Gray-Scott reaction-diffusion field (G.2 Turing Bloom)
@@ -116,4 +116,4 @@ public:
 void generateZomeTexture(int w, int h, std::vector<uint8_t>& rgba);
 void generatePatternTexture(int index, int w, int h, std::vector<uint8_t>& rgba);
 
-} // namespace microdose
+} // namespace amazing

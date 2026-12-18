@@ -15,11 +15,11 @@
 #include <thread>
 #include <vector>
 
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "MicrodoseVK", __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "MicrodoseVK", __VA_ARGS__)
-#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "MicrodoseVK", __VA_ARGS__)
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "AmazingVK", __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "AmazingVK", __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "AmazingVK", __VA_ARGS__)
 
-namespace microdose {
+namespace amazing {
 
 namespace {
 
@@ -542,8 +542,8 @@ struct VulkanRenderer::Impl {
     bool createVulkan(int width, int height) {
         pendingW = width; pendingH = height;
         VkApplicationInfo ai{VK_STRUCTURE_TYPE_APPLICATION_INFO};
-        ai.pApplicationName = "MicrodoseVulcanLab"; ai.applicationVersion = 1;
-        ai.pEngineName = "MicrodoseVK"; ai.apiVersion = VK_API_VERSION_1_1;
+        ai.pApplicationName = "Amazing"; ai.applicationVersion = 1;
+        ai.pEngineName = "AmazingVK"; ai.apiVersion = VK_API_VERSION_1_1;
         const char* instExts[] = {"VK_KHR_surface", "VK_KHR_android_surface"};
         VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
         ici.pApplicationInfo = &ai; ici.enabledExtensionCount = 2; ici.ppEnabledExtensionNames = instExts;
@@ -620,7 +620,7 @@ struct VulkanRenderer::Impl {
             }
         }
         char buf[256];
-        std::snprintf(buf, sizeof(buf), "%s | Vulkan %u.%u.%u | %s | %s | Microdose Vulkan Lab", devProps.deviceName,
+        std::snprintf(buf, sizeof(buf), "%s | Vulkan %u.%u.%u | %s | %s | Amazing", devProps.deviceName,
                       VK_VERSION_MAJOR(devProps.apiVersion), VK_VERSION_MINOR(devProps.apiVersion), VK_VERSION_PATCH(devProps.apiVersion),
                       hdrFormat == VK_FORMAT_R16G16B16A16_SFLOAT ? "HDR16F" : "RGBA8", softwareGpu ? "software-adaptive" : "hardware");
         info = buf;
@@ -2677,4 +2677,4 @@ std::string VulkanRenderer::rendererInfo() {
     return impl_ ? impl_->info : std::string("No renderer");
 }
 
-} // namespace microdose
+} // namespace amazing

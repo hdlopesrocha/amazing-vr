@@ -12,7 +12,7 @@
 #include <thread>
 #include <vector>
 
-namespace microdose {
+namespace amazing {
 
 constexpr int kNumEffects = 17;
 constexpr int kOutputFlat = 0;
@@ -45,4 +45,4 @@ private:
     Impl* impl_ = nullptr;
 };
 
-} // namespace microdose
+} // namespace amazing

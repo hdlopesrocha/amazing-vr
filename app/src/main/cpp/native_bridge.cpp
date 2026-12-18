@@ -5,12 +5,12 @@
 
 #include "vulkan_renderer.h"
 
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "MicrodoseNative", __VA_ARGS__)
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "AmazingNative", __VA_ARGS__)
 
-static microdose::VulkanRenderer* gRenderer = nullptr;
+static amazing::VulkanRenderer* gRenderer = nullptr;
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_amazingvr_microdose_NativeBridge_attachSurface(JNIEnv* env, jclass, jobject surface,
+Java_com_amazingvr_app_NativeBridge_attachSurface(JNIEnv* env, jclass, jobject surface,
                                                         jobject assetManager, jint width, jint height) {
     if (gRenderer) {
         delete gRenderer;
@@ -19,7 +19,7 @@ Java_com_amazingvr_microdose_NativeBridge_attachSurface(JNIEnv* env, jclass, job
     ANativeWindow* window = ANativeWindow_fromSurface(env, surface);
     if (!window) return JNI_FALSE;
     AAssetManager* mgr = AAssetManager_fromJava(env, assetManager);
-    gRenderer = new microdose::VulkanRenderer();
+    gRenderer = new amazing::VulkanRenderer();
     bool ok = gRenderer->init(window, mgr, width, height);
     if (!ok) {
         delete gRenderer;
@@ -29,12 +29,12 @@ Java_com_amazingvr_microdose_NativeBridge_attachSurface(JNIEnv* env, jclass, job
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_amazingvr_microdose_NativeBridge_resize(JNIEnv*, jclass, jint width, jint height) {
+Java_com_amazingvr_app_NativeBridge_resize(JNIEnv*, jclass, jint width, jint height) {
     if (gRenderer) gRenderer->resize(width, height);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_amazingvr_microdose_NativeBridge_detachSurface(JNIEnv*, jclass) {
+Java_com_amazingvr_app_NativeBridge_detachSurface(JNIEnv*, jclass) {
     if (gRenderer) {
         gRenderer->shutdown();
         delete gRenderer;
@@ -43,27 +43,27 @@ Java_com_amazingvr_microdose_NativeBridge_detachSurface(JNIEnv*, jclass) {
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_amazingvr_microdose_NativeBridge_setPaused(JNIEnv*, jclass, jboolean paused) {
+Java_com_amazingvr_app_NativeBridge_setPaused(JNIEnv*, jclass, jboolean paused) {
     if (gRenderer) gRenderer->setPaused(paused);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_amazingvr_microdose_NativeBridge_setEffect(JNIEnv*, jclass, jint index) {
+Java_com_amazingvr_app_NativeBridge_setEffect(JNIEnv*, jclass, jint index) {
     if (gRenderer) gRenderer->setEffect(index);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_amazingvr_microdose_NativeBridge_setOutputMode(JNIEnv*, jclass, jint mode) {
+Java_com_amazingvr_app_NativeBridge_setOutputMode(JNIEnv*, jclass, jint mode) {
     if (gRenderer) gRenderer->setOutputMode(mode);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_amazingvr_microdose_NativeBridge_setPalette(JNIEnv*, jclass, jint paletteIndex) {
+Java_com_amazingvr_app_NativeBridge_setPalette(JNIEnv*, jclass, jint paletteIndex) {
     if (gRenderer) gRenderer->setPalette(paletteIndex);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_amazingvr_microdose_NativeBridge_setParams(JNIEnv* env, jclass, jfloatArray params) {
+Java_com_amazingvr_app_NativeBridge_setParams(JNIEnv* env, jclass, jfloatArray params) {
     if (!gRenderer || !params) return;
     jsize n = env->GetArrayLength(params);
     jfloat buf[32];
@@ -73,7 +73,7 @@ Java_com_amazingvr_microdose_NativeBridge_setParams(JNIEnv* env, jclass, jfloatA
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_amazingvr_microdose_NativeBridge_setSensors(JNIEnv* env, jclass, jfloatArray rotMatrix,
+Java_com_amazingvr_app_NativeBridge_setSensors(JNIEnv* env, jclass, jfloatArray rotMatrix,
                                                      jfloatArray gyro, jfloatArray accel, jfloatArray linear) {
     if (!gRenderer) return;
     jfloat r[9] = {1,0,0, 0,1,0, 0,0,1};
@@ -86,17 +86,17 @@ Java_com_amazingvr_microdose_NativeBridge_setSensors(JNIEnv* env, jclass, jfloat
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_amazingvr_microdose_NativeBridge_setPointer(JNIEnv*, jclass, jfloat x, jfloat y, jfloat dx, jfloat dy, jint action) {
+Java_com_amazingvr_app_NativeBridge_setPointer(JNIEnv*, jclass, jfloat x, jfloat y, jfloat dx, jfloat dy, jint action) {
     if (gRenderer) gRenderer->setPointer(x, y, dx, dy, action);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_amazingvr_microdose_NativeBridge_resetView(JNIEnv*, jclass) {
+Java_com_amazingvr_app_NativeBridge_resetView(JNIEnv*, jclass) {
     if (gRenderer) gRenderer->resetView();
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_amazingvr_microdose_NativeBridge_getStats(JNIEnv* env, jclass, jfloatArray out) {
+Java_com_amazingvr_app_NativeBridge_getStats(JNIEnv* env, jclass, jfloatArray out) {
     if (!out) return;
     float stats[16] = {0};
     if (gRenderer) gRenderer->getStats(stats);
@@ -106,7 +106,7 @@ Java_com_amazingvr_microdose_NativeBridge_getStats(JNIEnv* env, jclass, jfloatAr
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_amazingvr_microdose_NativeBridge_getRendererInfo(JNIEnv* env, jclass) {
+Java_com_amazingvr_app_NativeBridge_getRendererInfo(JNIEnv* env, jclass) {
     std::string info = gRenderer ? gRenderer->rendererInfo() : std::string("No renderer");
     return env->NewStringUTF(info.c_str());
 }

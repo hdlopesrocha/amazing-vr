@@ -110,11 +110,11 @@ const apkSize = fs.statSync(apkPath).size;
 const aabSize = fs.statSync(aabPath).size;
 
 const release = {
-  name: 'Microdose Vulkan Lab',
+  name: 'Amazing',
   version,
   versionCode,
   tag,
-  package: 'com.amazingvr.microdose',
+  package: 'com.amazingvr.app',
   minSdk,
   targetSdk,
   abis: ['arm64-v8a', 'x86_64'],

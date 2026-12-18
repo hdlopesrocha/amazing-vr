@@ -41,7 +41,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          name: Microdose Vulkan Lab ${{ steps.ver.outputs.tag }}
+          name: Amazing ${{ steps.ver.outputs.tag }}
           body_path: releases/RELEASE_NOTES.md
           files: |
             releases/amazing-v${{ steps.ver.outputs.version }}.apk
