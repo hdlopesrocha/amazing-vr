@@ -751,197 +751,336 @@ vec3 fxEinstein(vec2 p, vec2 uv, float t) {
 // Effect 14 — Parallax Zome (G.8, sheared depth layers + refocus filmstrip)
 // ---------------------------------------------------------------------------
 #if STAGE_EFFECT == 0 || STAGE_EFFECT == 14
+float pzRoundBox(vec2 p, vec2 b, float r) {
+    vec2 q = abs(p) - b + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
 vec3 pzFar(vec2 q, float t) {
     float aB = bandBass(), aM = bandMid(), aH = bandHigh();
-    float horizon = -0.12;
-    vec3 col = mix(pal(0.30 + 0.08 * aM) * 0.75, pal(0.08) * 0.55, smoothstep(horizon, 0.50, q.y));
-    float c1 = fbm3(q * (2.4 + 0.5 * aH) + vec2(t * (0.03 + 0.05 * aM), 0.0) + vec2(3.1, 1.2));
-    col += pal(0.42) * 0.40 * smoothstep(0.42, 0.74, c1) * smoothstep(horizon, 0.1, q.y);
-    col += pal(0.75) * 0.24 * smoothstep(0.50, 0.82, c1) * smoothstep(horizon, 0.2, q.y);
-    // Sun mandala.
-    vec2 sp = q - vec2(0.23, 0.19);
+    float horizon = -0.135;
+    float skyH = clamp((q.y - horizon) / 0.58, 0.0, 1.0);
+    vec3 topCol = pal(0.02) * 0.34;
+    vec3 midCol = pal(0.17 + 0.06 * aM) * 0.56;
+    vec3 horCol = pal(0.62 + 0.05 * aM) * 0.78;
+    vec3 sky = mix(horCol, midCol, smoothstep(0.0, 0.42, skyH));
+    sky = mix(sky, topCol, smoothstep(0.26, 1.0, skyH));
+    sky += pal(0.92) * 0.15 * exp(-abs(q.y - horizon) * 12.0);
+
+    // Stars in the upper sky - high frequencies lift density and twinkle.
+    vec2 scc = q * vec2(64.0, 88.0) + vec2(t * 0.005, 0.0);
+    vec2 sid = floor(scc);
+    float sh = hash21(sid + 3.0);
+    vec2 sf = fract(scc) - 0.5;
+    float star = step(0.972 - 0.022 * aH, sh) * smoothstep(0.16, 0.02, length(sf - (hash22(sid) - 0.5) * 0.5));
+    sky += mix(vec3(0.75, 0.86, 1.0), pal(0.95), step(0.5, sh)) * star
+         * (0.8 + 0.5 * sin(t * (2.0 + 2.5 * aH) + sh * 80.0))
+         * smoothstep(0.05, 0.34, q.y - horizon) * (0.65 + 0.75 * aH);
+
+    // Layered cloud bands; mid drives drift, high sharpens detail.
+    vec2 cq = vec2(q.x * (1.7 + 0.25 * aM) + 2.4 + t * (0.02 + 0.03 * aM),
+                   q.y * (5.2 + 0.8 * aH) + 1.1);
+    float cl1 = fbm3(cq);
+    float clMask = smoothstep(0.50, 0.78, cl1) * smoothstep(horizon + 0.02, horizon + 0.16, q.y)
+                 * (1.0 - smoothstep(0.28, 0.52, q.y) * 0.55);
+    vec3 cloudCol = mix(pal(0.34 + 0.06 * aM) * 0.50, pal(0.88) * 0.88,
+                        smoothstep(horizon + 0.04, horizon + 0.30, q.y));
+    sky = mix(sky, cloudCol, clMask * 0.62);
+    float cl2 = fbm3(vec2(q.x * 3.1 - 1.2 - t * (0.04 + 0.03 * aM),
+                          q.y * 9.0 + 2.0 + t * (0.02 + 0.04 * aH)));
+    sky += pal(0.82) * 0.17 * smoothstep(0.58, 0.84, cl2)
+         * smoothstep(horizon + 0.06, horizon + 0.20, q.y) * smoothstep(0.52, 0.30, q.y);
+
+    // Sun mandala at (0.36, 0.21); bass opens the halo, high sharpens the ring.
+    vec2 sp = q - vec2(0.30, 0.205 + 0.006 * sin(t * (0.4 + 0.4 * aM)));
     float sr = length(sp);
     float sa = atan(sp.y, sp.x);
-    col += pal(0.98) * (exp(-sr * sr * (55.0 - 15.0 * aB)) * (1.5 + 0.35 * aB) + exp(-pow((sr - 0.07) * 40.0, 2.0)) * 0.8);
-    col += pal(0.88) * (0.5 + 0.5 * cos(sa * 16.0 + t * (0.2 + 0.5 * aM))) * exp(-pow((sr - 0.125) * 38.0, 2.0)) * 1.1 * (1.0 + 0.20 * aH);
-    col += pal(0.72) * exp(-pow((sr - 0.175) * 28.0, 2.0)) * 0.45 * (1.0 + 0.20 * aB);
-    // Layered ridge line and shimmering foreground lake.
-    float ridge = horizon + 0.055 * sin(q.x * 3.6 + 0.6) + 0.028 * sin(q.x * 9.0 + 1.2)
-                + 0.045 * (fbm3(vec2(q.x * 4.6 + t * 0.02, 1.7)) - 0.5);
-    if (q.y < ridge) {
-        float d = ridge - q.y;
-        vec3 water = mix(pal(0.0) * 0.12, pal(0.30) * 0.65, smoothstep(0.0, 0.36, d));
-        float gl = fbm3(vec2(q.x * 4.2 + t * (0.045 + 0.05 * aH), q.y * 20.0 - t * (0.10 + 0.08 * aM)));
-        water += pal(0.62) * 0.38 * smoothstep(0.52, 0.80, gl) * (1.0 + 0.18 * aH);
-        water += pal(0.98) * 0.50 * exp(-pow((q.x - 0.23) * 7.0, 2.0)) * (0.45 + 0.55 * sin(q.y * 90.0 - t * (3.0 + 2.5 * aM) + q.x * 20.0)) * exp(-d * 2.6) * (1.0 + 0.25 * aB + 0.18 * aH);
-        water += pal(0.95) * 0.55 * exp(-d * 34.0) * (1.0 + 0.20 * aB);
-        col = water;
+    float pulse = 0.6 + 0.4 * u.fx.z;
+    sky += pal(0.90) * exp(-sr * sr * (18.0 - 5.0 * aB)) * (0.50 + 0.22 * pulse + 0.16 * aB);
+    float disc = smoothstep(0.078 + 0.010 * aB + 0.005 * aH, 0.064 + 0.010 * aB, sr);
+    sky = mix(sky, mix(pal(0.94), vec3(1.0, 0.96, 0.86), 0.35), disc * 0.92);
+    float petals = 0.5 + 0.5 * cos(sa * (16.0 + 2.0 * aM) + t * (0.15 + 0.35 * aM) + aM);
+    float ring = exp(-pow((sr - (0.118 + 0.030 * petals + 0.020 * aB + 0.008 * pulse)) * (46.0 - 8.0 * aH), 2.0));
+    sky += mix(pal(0.70), pal(0.98), petals) * ring * (0.90 + 0.22 * aH);
+    sky += pal(0.85) * exp(-pow((sr - (0.190 + 0.022 * aB)) * 36.0, 2.0)) * (0.32 + 0.12 * aH);
+    float beads = pow(0.5 + 0.5 * cos(sa * 12.0 - t * 0.5), 12.0) * exp(-pow((sr - 0.205) * 70.0, 2.0));
+    sky += pal(0.96) * beads * (0.55 + 0.35 * aH);
+
+    // Distant layered ridges around the horizon.
+    float r1 = horizon + 0.060 + 0.085 * fbm3(vec2(q.x * 1.25 + 5.0, 0.4))
+             + 0.028 * sin(q.x * 5.2 + 0.7 + t * (0.05 + 0.06 * aM));
+    float r2 = horizon + 0.025 + 0.058 * fbm3(vec2(q.x * 2.45 + 1.4, 2.2))
+             + 0.018 * sin(q.x * 9.0 + 1.3);
+    float m1 = smoothstep(r1 + 0.008, r1 - 0.008, q.y);
+    float m2 = smoothstep(r2 + 0.006, r2 - 0.008, q.y);
+    vec3 farRidge = mix(pal(0.11 + 0.05 * aM) * 0.36, pal(0.02) * 0.26, smoothstep(horizon, horizon + 0.12, q.y));
+    sky = mix(sky, farRidge, m1 * 0.93);
+    sky = mix(sky, pal(0.01) * 0.24 + pal(0.08) * 0.06, m2 * 0.95);
+    // Low mist band softens the shoreline.
+    sky += pal(0.78 + 0.06 * aM) * 0.10 * exp(-pow((q.y - horizon - 0.025) * 16.0, 2.0));
+
+    // Shimmering lake below the horizon.
+    if (q.y < horizon) {
+        float d = horizon - q.y;
+        float depthT = clamp(d / 0.42, 0.0, 1.0);
+        vec3 water = mix(pal(0.08 + 0.04 * aM) * 0.30, pal(0.0) * 0.13, smoothstep(0.0, 0.52, depthT));
+        water += pal(0.52 + 0.05 * aM) * 0.16 * exp(-d * 8.0);
+        float rip = fbm3(vec2(q.x * (3.4 + 0.4 * aH) + t * (0.05 + 0.04 * aM),
+                              q.y * (30.0 - 4.0 * aH) - t * (0.18 + 0.12 * aM)));
+        water += pal(0.72 + 0.05 * aH) * 0.20 * smoothstep(0.55, 0.85, rip) * (1.0 - smoothstep(0.0, 0.24, depthT));
+        float colMask = exp(-pow((q.x - 0.30) * (9.0 + 1.5 * aB), 2.0));
+        float shimmer = 0.5 + 0.5 * sin(q.y * (110.0 + 20.0 * aM) - t * (3.0 + 2.0 * aM) + q.x * 16.0);
+        water += pal(0.96) * colMask * (0.42 + 0.26 * shimmer) * exp(-d * 3.4) * (0.85 + 0.22 * aB + 0.16 * aH);
+        water += pal(0.90 + 0.05 * aM) * 0.10 * exp(-d * 28.0);
+        // Stylised broken ripple streaks across the lake.
+        float wave = sin(q.y * (118.0 + 20.0 * aM) + 7.0 * sin(q.x * 6.5 + 1.4) + t * (1.6 + 1.0 * aM));
+        float breakUp = 0.55 + 0.45 * smoothstep(0.32, 0.68, fbm3(vec2(q.x * 2.2 + t * 0.04, q.y * 9.0 + 1.7)));
+        float streak = smoothstep(0.86, 0.995, 0.5 + 0.5 * wave) * breakUp
+                     * smoothstep(0.0, 0.05, d) * (1.0 - smoothstep(0.16, 0.42, d));
+        water += pal(0.72 + 0.10 * aH) * streak * (0.16 + 0.08 * aH + 0.05 * aB);
+        water *= 1.0 - 0.22 * smoothstep(0.45, 1.0, depthT);
+        // Soft misty shoreline: fade the lake in over the ridge base so there is no hard seam.
+        float fog = exp(-d * 16.0);
+        water = mix(water, pal(0.74 + 0.05 * aM) * 0.34 + pal(0.94) * 0.08, 0.35 * fog * (0.6 + 0.4 * aH));
+        float shore = smoothstep(0.0, 0.075, d);
+        sky = mix(sky, water, shore);
     }
-    return col;
+    return max(sky, 0.0);
 }
 
 vec4 pzMid(vec2 q, float t) {
     float aB = bandBass(), aM = bandMid(), aH = bandHigh();
     vec3 col = vec3(0.0);
     float alpha = 0.0;
-    // Floating islands.
-    for (int i = 0; i < 3; i++) {
-        float fi = float(i);
-        vec2 c = vec2(-0.52 + 0.44 * fi, -0.03 + 0.05 * sin(t * (0.3 + 0.4 * aM) + fi * 2.1) + 0.025 * aB * sin(t * 1.0 + fi));
-        vec2 d = q - c;
-        float top = -0.035 * (1.0 - smoothstep(0.0, 0.14, abs(d.x))) + 0.012 * sin(d.x * 42.0);
-        float m = smoothstep(0.012, -0.004, abs(d.x) - (0.10 + 0.025 * fi)) * smoothstep(0.004, -0.004, d.y - top) * smoothstep(-0.20, -0.11, d.y + 0.14 * abs(d.x));
-        vec3 ic = mix(pal(0.10) * 0.35, pal(0.45) * 0.55, smoothstep(-0.12, 0.0, d.y));
-        ic += pal(0.90) * 0.45 * exp(-pow((d.y - top) * 60.0, 2.0));
-        col = mix(col, ic, m);
-        alpha = max(alpha, m);
-    }
-    // Rosette mandala.
-    vec2 rq = q - vec2(0.0, 0.005);
-    float r = length(rq);
-    float a = atan(rq.y, rq.x);
-    float petals = 0.5 + 0.5 * cos(a * 8.0 + 0.25 * sin(t * 0.3));
-    float petals2 = 0.5 + 0.5 * cos(a * 12.0 - t * 0.12 + 0.6);
-    float rings = exp(-pow((r - (0.085 + 0.085 * petals + 0.025 * aB)) * 26.0, 2.0));
-    rings += 0.85 * exp(-pow((r - (0.205 + 0.065 * petals2 + 0.035 * aB)) * 21.0, 2.0));
-    rings += 0.55 * exp(-pow((r - (0.265 + 0.04 * aB)) * 36.0, 2.0));
-    vec3 rc = mix(pal(0.35 + 0.10 * aM), pal(0.80), smoothstep(0.12, 0.62, r)) * 1.55 * (1.0 + 0.10 * aH);
-    rc += pal(0.98) * exp(-r * r * 95.0) * 1.6 * (1.0 + 0.18 * aB);
-    rc *= 1.0 + 0.22 * sin(t * (1.3 + 0.8 * aM)) + 0.08 * aH;
-    rc += pal(0.94) * 0.6 * smoothstep(0.95, 1.0, 0.5 + 0.5 * cos(a * 24.0)) * exp(-pow((r - 0.16) * 42.0, 2.0));
-    float ra = clamp(rings * 0.92, 0.0, 1.0);
-    col = mix(col, rc, ra);
-    alpha = max(alpha, ra);
-    // Two sweeping bezier ribbon arcs.
-    for (int k = 0; k < 2; k++) {
-        float fk = float(k);
-        float xx = q.x * 2.0 - (-0.35 + 0.55 * fk);
-        float yy = (0.095 - 0.17 * fk) + 0.125 * (1.0 + 0.25 * aM) * sin(xx * 2.6 + t * (0.35 + 0.5 * aM) + fk * 2.0) + 0.05 * sin(xx * 5.0 - t * 0.5 + fk);
-        float band = exp(-pow((q.y - yy + 0.08 * sin(xx * 1.7 + fk)) * (58.0 - 12.0 * aH), 2.0));
-        band *= smoothstep(-0.68, -0.35, q.x) * smoothstep(0.72, 0.35, q.x);
-        vec3 rbc = palCyc(0.68 + 0.25 * fk + 0.12 * sin(xx * 3.0 + t * (0.4 + 0.4 * aM)) + 0.10 * aM) * 1.55 * (1.0 + 0.14 * aH);
-        col = mix(col, rbc, band * 0.88);
-        alpha = max(alpha, band * 0.88);
-    }
-    // Orbs.
-    for (int i = 0; i < 4; i++) {
-        float fi = float(i);
-        vec2 oc = vec2(-0.42 + 0.27 * fi, 0.205 - 0.075 * mod(fi, 2.0) + 0.035 * sin(t * 0.5 + fi * 1.7));
-        float orr = length(q - oc);
-        col += pal(0.38 + 0.2 * fi + 0.1 * aM) * (exp(-orr * orr * (520.0 - 120.0 * aB)) * 1.5 + exp(-pow((orr - (0.032 + 0.010 * aH)) * 62.0, 2.0)) * 0.75) * (1.0 + 0.18 * aH);
-    }
-    return vec4(col, alpha);
-}
 
-vec4 pzNearSample(vec2 q, float t) {
-    float aB = bandBass(), aM = bandMid(), aH = bandHigh();
-    vec3 col = vec3(0.0);
-    float alpha = 0.0;
-    // Two large foreground petals / leaves sweeping in from opposite corners.
+    // Two faceted floating Zome island plateaus.
     for (int i = 0; i < 2; i++) {
         float fi = float(i);
         float side = (i == 0) ? -1.0 : 1.0;
-        vec2 c = vec2(side * 0.64, (i == 0 ? 0.30 : -0.32) + 0.025 * sin(t * 0.4 + fi * 1.7));
-        float ang = (i == 0 ? 0.62 : -0.62) + 0.04 * sin(t * 0.3 + fi);
-        vec2 d = rot2(ang) * (q - c);
-        float tAlong = abs(d.x);
-        // Leaf silhouette: pointed tip, gentle S-curve and a rounded body.
-        d.y += 0.060 * sin(tAlong * 9.0 - t * 0.25 + fi * 1.3) * smoothstep(0.0, 0.20, tAlong);
-        float w = 0.088 * (1.0 + 0.18 * aB) * sin(3.14159 * clamp(tAlong / (0.46 + 0.06 * aH), 0.0, 1.0) * 0.92 + 0.12) * (1.0 - smoothstep(0.24, 0.46 + 0.06 * aH, tAlong)) + 0.004;
-        float petal = smoothstep(0.026, 0.004, abs(d.y) - w) * step(tAlong, 0.46);
-        // Soft glowing vein down the centre (keeps the leaf readable as a stylised petal).
-        float vein = smoothstep(0.010, 0.0, abs(d.y + 0.018 * sin(tAlong * 16.0 + fi + t * 0.4))) * 0.75;
-        petal *= 1.0 - vein;
-        vec3 pc = mix(pal(0.50 + 0.10 * aM), pal(0.96), smoothstep(-0.28, 0.25, d.x + d.y)) * 1.08 * (0.92 + 0.14 * aB + 0.10 * aH);
-        pc *= 0.78 + 0.30 * sin(d.x * 32.0 + fi * 2.0 + 3.0 * aM);
-        col = mix(col, pc, petal);
-        alpha = max(alpha, petal);
+        vec2 c = vec2(side * (0.43 - 0.02 * fi),
+                      (i == 0 ? 0.105 : -0.005) + 0.035 * sin(t * (0.30 + 0.35 * aM) + fi * 1.9)
+                      + 0.018 * aB * sin(t * 0.9 + fi));
+        float width = (i == 0 ? 0.195 : 0.155) * (1.0 + 0.10 * aB);
+        float depth = (i == 0 ? 0.155 : 0.120) * (1.0 + 0.12 * aH);
+        vec2 d = q - c;
+        float topY = 0.020 * (1.0 - 0.78 * smoothstep(0.0, width, abs(d.x)))
+                   + 0.007 * sin(d.x * 30.0 + fi * 2.1 + t * 0.3);
+        float yy = d.y - topY;
+        float ax = abs(d.x) / max(width, 1e-4);
+        float ay = -yy / max(depth, 1e-4);
+        float bodySd = max(ax + 0.62 * pow(min(ax, 1.3), 1.5) + max(ay, 0.0) - 1.0, yy);
+        float m = smoothstep(0.014, -0.010, bodySd) * step(yy, 0.025);
+        if (m > 0.002) {
+            float facet = 0.5 + 0.5 * sin((d.x * 34.0 + fi * 2.0));
+            float strata = 0.5 + 0.5 * sin((yy * 130.0 + facet * 2.2 + fi * 1.4));
+            vec3 ic = mix(pal(0.16 + 0.08 * aM) * 0.40, pal(0.52) * 0.72, smoothstep(-depth * 0.55, 0.0, yy));
+            ic += pal(0.90) * 0.34 * exp(-abs(yy - 0.002) * 85.0) * (0.8 + 0.28 * aH);
+            ic += pal(0.58) * 0.10 * facet * smoothstep(-depth, -depth * 0.2, yy);
+            ic += pal(0.95) * 0.30 * smoothstep(0.75, 1.0, strata) * smoothstep(0.0, -depth * 0.65, yy) * (0.7 + 0.45 * aH);
+            ic *= 0.88 + 0.18 * aB + 0.12 * aM + 0.10 * aH;
+            col = mix(col, ic, m);
+            alpha = max(alpha, m);
+        }
     }
-    // Foreground bokeh orbs.
-    for (int i = 0; i < 4; i++) {
+
+    // Central 8/12-fold Zome rosette mandala.
+    vec2 rq = q - vec2(0.0, 0.015 + 0.010 * sin(t * (0.4 + 0.3 * aM)));
+    float r = length(rq) / (1.07 + 0.06 * aB + 0.02 * sin(t * (1.1 + 0.4 * aM)));
+    float a = atan(rq.y, rq.x);
+    float petals8 = 0.5 + 0.5 * cos(a * 8.0 + 0.25 * sin(t * (0.35 + 0.3 * aM)) + 0.3 * aM);
+    float petals12 = 0.5 + 0.5 * cos(a * 12.0 - t * (0.16 + 0.2 * aM) + 0.7);
+    float ring1 = exp(-pow((r - (0.068 + 0.055 * petals8 + 0.016 * aB)) * 46.0, 2.0));
+    float ring2 = exp(-pow((r - (0.168 + 0.055 * petals12 + 0.024 * aB)) * 38.0, 2.0));
+    float ring3 = exp(-pow((r - (0.258 + 0.022 * petals8 + 0.028 * aB)) * 44.0, 2.0));
+    float spokes = pow(0.5 + 0.5 * cos(a * 16.0 + 0.3 * aM), 48.0) * smoothstep(0.06, 0.10, r) * smoothstep(0.30, 0.24, r);
+    float disc = smoothstep(0.292, 0.245, r) * (0.48 + 0.10 * sin(t * 0.8));
+    vec3 rcBase = mix(pal(0.32 + 0.10 * aM), pal(0.84), smoothstep(0.0, 0.26, r));
+    vec3 rc = mix(pal(0.55 + 0.10 * aM), pal(0.96), petals8) * ring1 * 0.98;
+    rc += mix(pal(0.42), pal(0.90), petals12) * ring2 * 0.78;
+    rc += pal(0.84 + 0.05 * aM) * ring3 * 0.62;
+    rc *= 0.85 + 0.22 * aH;
+    rc += pal(0.92) * spokes * (0.30 + 0.18 * aH);
+    rc += pal(0.98) * exp(-r * r * 160.0) * (0.90 + 0.16 * aB);
+    rc += pal(0.80) * exp(-r * r * 30.0) * 0.34;
+    col = mix(col, rcBase * 0.20, disc * 0.62);
+    alpha = max(alpha, disc * 0.62);
+    float ringMask = clamp(ring1 + ring2 + ring3 + spokes * 0.55 + exp(-r * r * 160.0), 0.0, 1.0);
+    col = mix(col, rc, ringMask * 0.92);
+    alpha = max(alpha, ringMask * 0.92);
+
+    // Two satin luminous ribbons weaving across the scene.
+    for (int k = 0; k < 2; k++) {
+        float fk = float(k);
+        float yy = (0.085 - 0.195 * fk)
+                 + 0.105 * (1.0 + 0.18 * aM) * sin(q.x * (3.2 + 0.3 * aM) + t * (0.45 + 0.35 * aM) + fk * 2.4)
+                 + 0.032 * sin(q.x * 6.0 - t * (0.6 + 0.4 * aH) + fk * 1.9);
+        float width = 0.025 + 0.011 * fk + 0.009 * aM;
+        float dist = (q.y - yy) / width;
+        float band = exp(-dist * dist * 1.8) * smoothstep(1.12, 0.55, abs(q.x));
+        float core = exp(-pow(dist * 3.2, 2.0));
+        vec3 rbc = mix(palCyc(0.60 + 0.22 * fk + 0.12 * sin(q.x * 2.2 + t * (0.35 + 0.3 * aM))) * 1.10,
+                       pal(0.97), core * 0.5);
+        rbc *= 0.82 + 0.20 * aH + 0.09 * aB;
+        col = mix(col, rbc, band * 0.78);
+        alpha = max(alpha, band * 0.78);
+    }
+
+    // Floating glowing orbs with crisp cores.
+    for (int i = 0; i < 3; i++) {
         float fi = float(i);
-        vec2 c = vec2(-0.68 + 0.45 * fi + 0.045 * sin(t * 0.21 + fi * 1.3), (mod(fi, 2.0) < 0.5 ? 0.35 : -0.35) + 0.055 * cos(t * 0.27 + fi * 2.0));
-        float rr = length(q - c);
-        float rad = (0.040 + 0.018 * sin(fi * 2.1)) * (1.0 + 0.45 * aH + 0.15 * aB);
-        float b = smoothstep(rad, rad * 0.86, rr) * (0.25 + 0.34 * smoothstep(rad * 0.82, rad * 0.25, rr)) * (1.0 + 0.18 * aH);
-        vec3 bc = pal(0.48 + 0.11 * fi + 0.08 * aM) * 1.35 * (1.0 + 0.10 * aB);
-        col = mix(col, bc, b);
-        alpha = max(alpha, b);
+        vec2 oc = vec2(-0.44 + 0.42 * fi,
+                       0.205 - 0.115 * mod(fi, 2.0) + 0.028 * sin(t * (0.45 + 0.35 * aM) + fi * 1.8)
+                       + 0.014 * aB * sin(t * 1.0 + fi));
+        float orr = length(q - oc);
+        float rad = 0.028 + 0.007 * sin(fi * 2.2) + 0.007 * aH;
+        float orb = smoothstep(rad, rad * 0.70, orr);
+        vec3 ocCol = pal(0.42 + 0.18 * fi + 0.08 * aM);
+        col = mix(col, ocCol * (1.35 + 0.30 * aB), orb * 0.90);
+        alpha = max(alpha, orb * 0.90);
+        col += ocCol * exp(-orr * orr * 220.0) * (0.50 + 0.25 * aH);
+        col += pal(0.98) * smoothstep(rad * 0.42, 0.0, orr) * 0.55;
     }
     return vec4(col, alpha);
 }
 
-vec3 pzScene(vec2 p, float vt, float focusFocus, float t, float mainAperture) {
-    // Far layer shifts least, near layer shifts most (disparity 0.12 / 0.52 / 1.0).
-    vec3 far = pzFar(p + vec2(-vt * 0.12 * 0.24, 0.0), t);
-    vec4 mid = pzMid(p + vec2(-vt * 0.52 * 0.30, 0.0), t);
-    // The near layer is averaged over a two-tap aperture, producing foreground bokeh.
-    vec4 nearA = pzNearSample(p + vec2(-(vt - mainAperture) * 0.42, 0.0), t);
-    vec4 nearB = pzNearSample(p + vec2(-(vt + mainAperture) * 0.42, 0.0), t);
-    vec3 nearCol = nearA.rgb * nearA.a + nearB.rgb * nearB.a;
-    float nearA_total = nearA.a + nearB.a;
-    vec4 nearC2 = vec4(nearA_total > 0.001 ? nearCol / nearA_total : vec3(0.0), min(1.0, nearA_total * 0.85));
+vec4 pzNearSample(vec2 q, float t, float aperture) {
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh();
+    vec3 col = vec3(0.0);
+    float alpha = 0.0;
+    float soft = 0.005 + aperture * 0.075;
+    // Two compact sweeping foreground leaves framing the lower corners.
+    for (int i = 0; i < 2; i++) {
+        float fi = float(i);
+        float side = (i == 0) ? -1.0 : 1.0;
+        vec2 a = vec2(side * (0.66 + 0.02 * sin(t * (0.3 + 0.3 * aM) + fi)), -0.46);
+        vec2 b = vec2(side * (0.46 + 0.030 * sin(t * 0.26 + fi * 1.8)) * (1.0 - 0.04 * aB),
+                      -0.08 + 0.035 * cos(t * (0.30 + 0.3 * aM) + fi));
+        vec2 ab = b - a;
+        float L = max(length(ab), 1e-4);
+        vec2 dir = ab / L;
+        vec2 nrm = vec2(-dir.y, dir.x);
+        vec2 rel = q - a;
+        float s = dot(rel, dir) / L;
+        float v = dot(rel, nrm);
+        float sc = clamp(s, 0.0, 1.0);
+        float bow = 0.052 * side * sin(sc * 3.14159)
+                  + 0.016 * sin(t * (0.40 + 0.35 * aM) + fi * 1.6) * sin(sc * 3.14159);
+        v -= bow;
+        float width = (0.060 + 0.018 * aB) * pow(max(0.0, sin(3.14159 * sc)), 0.88)
+                    * (1.0 + 0.08 * aH * sin(sc * 8.0 + t * (0.9 + 0.4 * aM) + fi));
+        float edgeD = abs(v) - width;
+        float leaf = smoothstep(soft + 0.014, -soft, edgeD) * step(-0.02, s) * (1.0 - step(1.02, s));
+        if (leaf > 0.002) {
+            float vein = smoothstep(0.013 + soft, 0.003, abs(v));
+            float sv = abs(fract(s * (9.0 + 2.0 * aH) - abs(v) * (18.0 + 4.0 * aM) + fi * 0.4) - 0.5);
+            float sideVein = smoothstep(0.44, 0.50, sv) * smoothstep(0.0, 0.20, abs(v)) * 0.42;
+            float rim = smoothstep(0.009 + soft * 0.5, 0.0, abs(edgeD + soft * 0.35)) * 0.65;
+            vec3 dark = pal(0.05) * 0.35;
+            vec3 lit = pal(0.40 + 0.08 * aM) * 0.62;
+            vec3 tip = pal(0.78 + 0.04 * aH) * 0.86;
+            vec3 lc = mix(dark, lit, smoothstep(0.0, 0.62, sc));
+            lc = mix(lc, tip, smoothstep(0.58, 0.98, sc) * 0.60);
+            lc *= 0.64 + 0.42 * smoothstep(0.0, 0.04, width - abs(v));
+            lc += pal(0.94) * (vein * 0.26 + sideVein * 0.18) * (0.7 + 0.22 * aH);
+            lc += pal(0.88) * rim * 0.28;
+            lc += pal(0.78) * 0.10 * exp(-pow((v - width * 0.62) * 30.0, 2.0)) * smoothstep(0.1, 0.5, sc);
+            lc *= 0.88 + 0.14 * aB + 0.09 * aM + 0.08 * aH;
+            col = mix(col, lc, leaf * 0.92);
+            alpha = max(alpha, leaf * 0.92);
+        }
+    }
+    // Foreground bokeh orbs with aperture-dependent defocus.
+    for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        vec2 c = vec2(-0.72 + 0.48 * fi + 0.05 * sin(t * (0.22 + 0.3 * aM) + fi * 1.3),
+                      (mod(fi, 2.0) < 0.5 ? 0.30 : -0.30) + 0.060 * cos(t * (0.27 + 0.35 * aM) + fi * 2.0));
+        float rr = length(q - c);
+        float rad = (0.026 + 0.012 * sin(fi * 2.1 + 1.0)) * (1.0 + 0.26 * aH + 0.10 * aB + aperture * 0.7);
+        float b = smoothstep(rad + soft * 1.8, rad - soft * 0.5, rr);
+        vec3 bc = pal(0.45 + 0.12 * fi + 0.08 * aM);
+        float ring = exp(-pow((rr - rad * 0.82) * 60.0, 2.0));
+        vec3 bcol = bc * (0.42 + 0.34 * smoothstep(rad, 0.0, rr)) + pal(0.98) * 0.30 * exp(-rr * rr * 250.0) + bc * ring * 0.40;
+        bcol *= 0.85 + 0.18 * aB + 0.16 * aH;
+        col = mix(col, bcol, b * 0.72);
+        alpha = max(alpha, b * 0.72);
+    }
+    return vec4(col, alpha);
+}
+
+vec3 pzScene(vec2 p, float vt, float focusWave, float t, float aperture) {
+    // Distinct disparity per depth: far 0.12, mid 0.52, near 1.0.
+    vec3 far = pzFar(p + vec2(-vt * 0.12 * 0.30, -vt * 0.12 * 0.035), t);
+    vec4 mid = pzMid(p + vec2(-vt * 0.52 * 0.36, -vt * 0.52 * 0.050), t);
+    vec4 near = pzNearSample(p + vec2(-vt * 0.42, -vt * 0.050), t, aperture);
     vec3 col = mix(far, mid.rgb, mid.a);
-    col = mix(col, nearC2.rgb, nearC2.a);
-    // Subtle lenticular sheen.
-    col *= 1.0 + 0.05 * sin(p.x * 180.0 + vt * 10.0);
-    col *= 0.92 + 0.12 * bandBass() + 0.08 * bandMid() + 0.08 * bandHigh();
-    return col;
+    col = mix(col, near.rgb, near.a);
+    // Subtle refocus bloom/haze around the focal plane.
+    col += pal(0.72 + 0.08 * bandMid()) * 0.035 * focusWave * (0.6 + 0.4 * bandLevel());
+    // Gentle lenticular sheen.
+    col *= 1.0 + 0.022 * sin(p.x * 150.0 + vt * 8.0);
+    col *= 0.94 + 0.08 * bandBass() + 0.06 * bandMid() + 0.05 * bandHigh();
+    return max(col, 0.0);
 }
 
 vec3 fxParallax(vec2 pFull, vec2 uv, float t) {
     float aspect = u.fx2.y;
     float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat();
-    float stripH = 0.145;
+    float stripH = 0.170;
     float mainBottom = 1.0 - stripH;
-    vec3 col;
+    vec3 col = vec3(0.008, 0.010, 0.024);
     if (uv.y < mainBottom) {
-        // Main refocused view in the upper region.
+        // Main refocused view.
         vec2 muv = vec2(uv.x, uv.y / mainBottom);
-        vec2 mp = vec2((muv.x - 0.5) * aspect, (0.5 - muv.y) * 0.86) * (1.0 + 0.10 * aB + 0.04 * aBt);
-        float vt = clamp((u.pointer.x - 0.5) * 1.7 + 0.10 * sin(t * (0.23 + 0.35 * aM)) + 0.30 * u.motion.z * sin(t * 0.5) + (u.energies.z - 0.3) * 0.25
-                         + 0.55 * aB * sin(t * (1.0 + 0.5 * aM)) + 0.28 * aM, -1.0, 1.0);
+        vec2 mp = vec2((muv.x - 0.5) * aspect, (0.5 - muv.y) * 0.86) * (1.0 + 0.05 * aB + 0.02 * aBt);
+        float vt = clamp((u.pointer.x - 0.5) * 1.8 + 0.12 * sin(t * (0.23 + 0.35 * aM))
+                         + 0.28 * u.motion.z * sin(t * (0.5 + 0.3 * aM)) + (u.energies.z - 0.3) * 0.25
+                         + 0.42 * aB * sin(t * (1.0 + 0.5 * aM)) + 0.22 * aM, -1.25, 1.25);
         float focusWave = 0.5 + 0.5 * sin(t * (0.31 + 0.40 * aM) + aM);
-        float aperture = clamp(0.05 + 0.07 * focusWave + 0.05 * u.energies.y + 0.14 * aB + 0.09 * aH, 0.02, 0.40);
+        float aperture = clamp(0.015 + 0.085 * focusWave + 0.04 * u.energies.y + 0.08 * aB + 0.05 * aH, 0.015, 0.22);
         col = pzScene(mp, vt, focusWave, t, aperture);
-        col += pal(0.65 + 0.2 * aM) * 0.06 * aH * smoothstep(0.05, 0.0, min(muv.x, 1.0 - muv.x)) * smoothstep(0.05, 0.0, min(muv.y, 1.0 - muv.y));
-        // Soft darkening towards frame edges.
-        col *= 1.0 - 0.22 * pow(length((muv - 0.5) * vec2(1.03, 1.0)) * 1.35, 2.2);
+        // Frame shading: gentle vignette and inner shadow near the divider.
+        col *= 1.0 - 0.20 * pow(length((muv - 0.5) * vec2(1.0, 1.05)) * 1.30, 2.2);
+        col *= mix(1.0, 0.70, smoothstep(mainBottom - 0.09, mainBottom, uv.y));
         // Divider bar with gold accent.
-        float edge = smoothstep(mainBottom - 0.055, mainBottom, uv.y);
-        col = mix(col, vec3(0.006, 0.006, 0.014), edge);
-        col += pal(0.80 + 0.1 * aM) * exp(-abs(uv.y - (mainBottom - 0.001)) * 520.0) * (0.8 + 0.5 * aB + 0.35 * aBt);
+        float sep = smoothstep(0.016, 0.004, abs(uv.y - mainBottom));
+        col = mix(col, vec3(0.010, 0.013, 0.032), sep);
+        col += pal(0.80 + 0.08 * aM) * exp(-abs(uv.y - mainBottom) * 900.0) * (0.95 + 0.30 * aB + 0.18 * aBt);
     } else {
-        // 8-view parallax filmstrip along the bottom.
+        // 8-view light-field filmstrip with rounded cards.
         float lv = (uv.y - mainBottom) / stripH;
-        float cu = uv.x * 8.0 + 0.12 * aH * sin(t * 1.8) + 0.06 * aM;
-        int ci = int(floor(cu));
-        ci = clamp(ci, 0, 7);
-        vec2 cellUv = vec2(fract(cu), lv);
-        float cellAspect = aspect / 8.0 / stripH;
-        vec2 cp = vec2((cellUv.x - 0.5) * cellAspect * 0.50, (0.5 - cellUv.y) * 0.50);
-        float vt = clamp((float(ci) / 7.0 * 2.0 - 1.0) * 0.95 + 0.08 * sin(t * (0.3 + 0.4 * aM)) + 0.28 * aB * sin(t * 1.2 + float(ci)), -1.5, 1.5);
-        // Consistent light-field semantics: shift layers by view offset without blur.
-        vec3 far = pzFar(cp + vec2(-vt * 0.12 * 0.22, 0.0), t);
-        vec4 mid = pzMid(cp + vec2(-vt * 0.52 * 0.28, 0.0), t);
-        vec4 near = pzNearSample(cp + vec2(-vt * 0.42, 0.0), t);
-        col = mix(far, mid.rgb, mid.a);
-        col = mix(col, near.rgb, near.a);
-        // Cell borders and glossy strip highlight.
-        float border = smoothstep(0.0, 0.03, cellUv.x) * smoothstep(1.0, 0.97, cellUv.x);
-        col *= 0.55 + 0.45 * border;
-        col *= 0.85 + 0.25 * smoothstep(0.0, 0.25, lv);
-        col *= 0.92 + 0.14 * aM + 0.12 * aH + 0.08 * aB;
-        float vline = exp(-min(fract(cu), 1.0 - fract(cu)) * (600.0 + 160.0 * aH));
-        col += pal(0.82 + 0.1 * aM) * exp(-abs(uv.y - mainBottom) * 520.0) * (0.7 + 0.35 * aB + 0.3 * aBt);
-        // Highlight frame around the active view.
-        int activeIdx = clamp(int(floor(((u.pointer.x - 0.5) * 2.0 * 0.5 + 0.5) * 8.0)), 0, 7);
-        if (ci == activeIdx) col += pal(0.85) * (0.08 + 0.12 * aH + 0.10 * aBt) * smoothstep(0.08, 0.0, min(cellUv.x, 1.0 - cellUv.x) - 0.04);
+        col = mix(vec3(0.010, 0.013, 0.030), vec3(0.020, 0.024, 0.055), lv);
+        float cu = uv.x * 8.0;
+        int ci = clamp(int(floor(cu)), 0, 7);
+        float cellX = fract(cu);
+        vec2 c = vec2(cellX, lv);
+        vec2 cc = c - 0.5;
+        vec2 halfBox = vec2(0.5 - 0.030, 0.5 - 0.130);
+        float sd = pzRoundBox(cc, halfBox, 0.065);
+        float mask = smoothstep(0.010, -0.006, sd);
+        vec2 iuv = vec2(cc.x / max(halfBox.x, 1e-3) * 0.5 + 0.5,
+                        cc.y / max(halfBox.y, 1e-3) * 0.5 + 0.5);
+        float cellAspect = max(0.4, (aspect / 8.0) / stripH);
+        float spanX = 0.96 + 0.03 * aB;
+        float spanY = spanX / cellAspect;
+        vec2 cp = vec2((iuv.x - 0.5) * 2.0 * spanX, (0.5 - iuv.y) * 2.0 * spanY);
+        float vtCell = clamp((float(ci) / 3.5 - 1.0) * (0.95 + 0.05 * sin(t * (0.3 + 0.4 * aM)))
+                             + 0.16 * aB * sin(t * 1.2 + float(ci)), -1.3, 1.3);
+        vec3 vc = pzScene(cp, vtCell, 0.5, t, 0.012);
+        int activeIdx = clamp(int(floor(clamp(u.pointer.x, 0.0, 0.9999) * 8.0)), 0, 7);
+        bool isActive = (ci == activeIdx);
+        vc *= isActive ? (1.06 + 0.08 * aBt) : (0.66 + 0.04 * aH);
+        if (isActive) vc += pal(0.55 + 0.15 * aM) * 0.05;
+        col = mix(col, vc, mask);
+        // Rounded border; the active light-field view gets a bright accent frame and halo.
+        float border = exp(-abs(sd) * (isActive ? 70.0 : 150.0));
+        vec3 borderCol = isActive ? pal(0.92 + 0.04 * aM) * (1.10 + 0.30 * aH + 0.20 * aB + 0.18 * aBt)
+                                  : pal(0.42) * 0.34;
+        col += borderCol * border * (isActive ? 1.0 : 0.85);
+        if (isActive) col += pal(0.85 + 0.08 * aM) * 0.09 * exp(-abs(sd) * 22.0);
     }
-    return col;
+    return max(col, 0.0);
 }
 
-// ---------------------------------------------------------------------------
 #endif
 // Effect 15 — Dreamweave (G.9, procedural style-injection approximation)
 // ---------------------------------------------------------------------------

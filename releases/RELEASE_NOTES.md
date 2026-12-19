@@ -1,97 +1,68 @@
-# Amazing — v1.4.0 Release
+# Amazing — v1.4.1 Release
 
-**Tag:** `v1.4.0`
+**Tag:** `v1.4.1`
 **Package:** `com.amazingvr.app`
-**Version:** `1.4.0` (versionCode `8`)
+**Version:** `1.4.1` (versionCode `9`)
 **Min SDK:** 28 (Android 9) · **Target/Compile SDK:** 35 (Android 15)
 **Native ABIs:** `arm64-v8a`, `x86_64`
 **Renderer:** native C++20 + Vulkan 1.1 (no engine, no OpenXR runtime)
 **Build type:** Release, `debuggable=false`, non-minified, native `Release` CMake build, HDR16F + D32, signed and zipaligned.
 
 **Download from the web showcase:** https://hdlopesrocha.github.io/amazing-vr/
-**Release page:** https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.4.0
+**Release page:** https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.4.1
 
-## What's new in v1.4.0 — every effect tuned by bass, mid and high frequencies
+## What's fixed in v1.4.1 — redesigned Parallax Zome
 
-- **Explicit per-band audio controls for all 17 effects.** Two new vectors are carried in the shared
-  Vulkan UBO (`u.audio` = curved bass / mid / high / level, `u.audio2` = audio beat + live flag;
-  UBO now 544 bytes). Every effect function — the 12 procedural stage scenes plus sky, mesh,
-  ribbons, sprites, Gaussian splats and glow lines — now uses those bands to tune its own
-  parameters instead of only moving global control signals:
-  - **Lotus Mandala** — bass opens the petal rings and spin rate, mid tilts/twists petals and shifts
-    palette hues, high enlarges/glows the crystal heart and sky sparkles.
-  - **Helix Spirals** — bass widens the double helix and geometry ribbons, mid speeds the spiral and
-    modulates ribbon waves, high stretches the helix along Z and grows petals/crystals/sprites.
-  - **Flowing Ribbons** — bass widens ribbons and scrolls the RGB=XYZ pattern and geometry orbits,
-    mid drives ribbon wave amplitude and colour weave, high speeds the weave/threshold and sparkle
-    accents.
-  - **Swarm Vortex** — bass expands the twin vortices, mid accelerates swirl/bridge streams, high
-    spreads depth and scales/glows the sprites.
-  - **Particle Fields** — bass drives drift amplitude and field scale, mid sways particles and
-    shifts colour/breathing, high expands sparkle/petal sizes and twinkle brightness.
-  - **Zome Portals** — bass scales portal hexagons/halos and backdrop breathing, mid rotates/speeds
-    the inner portal worlds and shifts colours, high brightens gilded frames, corner sigils,
-    highlights and star density.
-  - **Alchemy Pulse** — bass widens elemental arms, ring radii and rosette breathing, mid rotates
-    arms/swirl and colours, high scales/brightens orbs, sparks and crystal ring glints.
-  - **Chromatic Breath** — bass widens/zooms dye bands, mid boosts curl/swirl speed and hue flow,
-    high brightens nozzle flare, fine filaments and sparkle density.
-  - **Turing Bloom** — bass zooms the RD aura and drives RD growth (feed up / kill down), mid rotates
-    the lobes and shifts palette/hue, high sharpens ridges, gloss, emboss and petal glow/sparkle.
-  - **Cymatic Corolla** — bass expands the plate and weights mode 1, mid weights mode 2 and speeds
-    vibration, high weights mode 3 and drives grain density, ticks and shimmer.
-  - **Lumen Roots** — bass pulses horizon energy and tree growth/width/root glow, mid drives mist,
-    light-shaft sway and branch sway, high lifts attractors, blossoms, branch shimmer and mist detail.
-  - **Mycelial Choir** — bass thickens/brightens veins and voice halos, mid speeds nutrient pulses
-    and shifts the colour ramp/web, high boosts travelling pulses, spores and voice cores.
-  - **Prism Splat Blossom** — bass breathes the rosette, ring radii and opacity, mid rotates/tilts
-    the rosette and shifts hues/backdrop, high sharpens splat kernels, cores, sparkles and stars.
-  - **Einstein Corolla** — bass grows the Einstein radius/photon ring, mid speeds accretion rotation
-    and lensed-sky zoom, high drives chromatic dispersion, ring thinness and star dust.
-  - **Parallax Zome** — bass increases parallax shear, aperture and zoom, mid drives focus breathing
-    and layer/bokeh sway, high sharpens layers, active frame glow and star density.
-  - **Dreamweave** — bass widens swirl warp and iris scale, mid pushes the clean→dream style blend
-    and palette flow, high boosts ornamental strokes, star flecks and edge glow.
-  - **Aurora Mycelium** — bass drives the cymatic modes, aura expansion, ground energy and tree
-    growth, mid modulates Chromatic Breath/mycelial pulses/tree sway, high lifts stage lines, vein
-    sparkle, bokeh and petal/crystal glow.
-- **Picked-file FFT frequency fix.** Android `Visualizer` reports sampling rate in **milliHertz**;
-  the file analyser was treating it as Hz, putting all FFT bins far above the 28 Hz–9 kHz band
-  windows so FILE mode produced silent/weak bands. It now normalises the callback rate (milliHz or
-  Hz), handles the documented FFT layout, and sets `SCALING_MODE_NORMALIZED`.
-- **Musical energy without white-out.** Audio drive now uses a smooth response curve
-  (`pow(v, 0.65) × 1.15`), keeps Alchemy buffers dynamic instead of pinning them at 1.0 on loud
-  passages, and tames audio-driven bloom (Control Signal A) plus per-layer brightness so effects
-  react strongly while keeping colour/detail at loud volumes.
-- **All 17 scenes still render correctly in flat and stereo VR**, with the v1.3.1 per-eye aspect and
-  stage-plane camera projection unchanged.
+Effect 14 (G.8 **Parallax Zome**) was rebuilt into a clearer, stylised light-field
+lake landscape instead of the previous muddy blobs and cropped filmstrip:
 
-## Included from v1.3.1 / v1.3.0
+- **Far layer** — deep-to-warm twilight sky gradient, star field, layered drifting cloud
+  bands, segmented sun mandala with halo/petals/beads, wavy distant mountain silhouettes,
+  soft misted shoreline, a calm lake with sun reflection, broken golden ripple streaks and
+  subtle depth fade.
+- **Mid layer** — two faceted floating Zome island plateaus with layered strata and glowing
+  rims, a crisp 8/12-fold gold-rimmed rosette mandala with radial zome spokes and core glow,
+  two satin colour-shifting ribbons weaving across the scene, and floating orbs.
+- **Near layer** — two compact stylised foreground leaves framing the lower corners with
+  central veins, side veins, rim/specular highlights and aperture-driven edge defocus, plus
+  four soft bokeh orbs.
+- **Refocus / parallax** — far/mid/near disparity (0.12 / 0.52 / 1.0) driven by pointer drag,
+  motion and audio bands; refocus aperture now softens foreground edges without double-image
+  ghosting.
+- **Filmstrip** — 8 properly rounded light-field cards with correct cell aspect, clean gaps,
+  full-scene composition per view, distinct parallax view offsets, dimmed inactive cards and a
+  bright gold/cyan active frame + halo that follows the pointer.
+- **Framing in VR and flat** — sun, islands, rosette, ribbons, corner leaves and filmstrip are
+  composed to stay visible inside the corrected 1.11 per-eye VR framing as well as widescreen
+  flat/VJ mode.
+- **Music reactivity preserved** — bass expands islands/rosette and boosts lake shimmer/ripples,
+  mid drives cloud/layer drift, rosette/ribbon rotation and palette shifts, high sharpens sun
+  petals/rosette spokes, stars, ripple streaks and bokeh.
 
-- **v1.3.1:** correct per-eye VR aspect ratio, camera/stereo ray-cast projection for all 12 stage
-  scenes, menu proportions and touch/gaze alignment.
-- **v1.3.0:** world-space 3D scene menu panel (Vulkan texture ray-cast in the scene with stereo
-  parallax/lens warp, gaze dwell, inverse touch picking, `RECENTER`, `FLAT/VR`, `CLOSE`).
-- **v1.2.x:** microphone/file audio inputs, 17 scene thumbnails + live settings, tap-screen camera
-  recentre, 360° equirectangular and 180° fulldome output.
+## Included from v1.4.0 / v1.3.x
+
+- **All 17 effects tuned by explicit bass/mid/high bands** (v1.4.0), with dynamic Alchemy
+  buffers, balanced audio-driven bloom, and the Visualizer milliHertz sampling-rate fix.
+- **VR fixes** (v1.3.1): correct per-eye aspect, camera/stereo projection for all 12 stage scenes.
+- **World-space 3D scene menu** (v1.3.0), tap-screen camera recentre, audio inputs and 4 output modes.
 
 ## Assets
 
 | File | Purpose | Size | SHA-256 |
 |---|---|---|---|
-| `amazing-v1.4.0.apk` | Signed, zipaligned APK pinned to this release | 1,568,265 B (1.50 MB) | `19fa0efcdc065eb2c01da24250e724f0c2b8e0b6ebbeba4e8938a8b3c7f3e65a` |
-| `amazing-latest.apk` | Byte-identical “latest” alias of the APK | 1,568,265 B (1.50 MB) | `19fa0efcdc065eb2c01da24250e724f0c2b8e0b6ebbeba4e8938a8b3c7f3e65a` |
-| `amazing-v1.4.0.aab` | Signed Android App Bundle for Play Console upload (optional) | 1,334,413 B (1.27 MB) | `fc8d9ada83d3f1c189bba99f4a85ee9a6be35619b7022d7fca3245717e80a924` |
+| `amazing-v1.4.1.apk` | Signed, zipaligned APK pinned to this release | 1,583,745 B (1.51 MB) | `e96b2095531cd8d0a9689fc257003d24ed00fa3a70d8700f0e13895566287b15` |
+| `amazing-latest.apk` | Byte-identical “latest” alias of the APK | 1,583,745 B (1.51 MB) | `e96b2095531cd8d0a9689fc257003d24ed00fa3a70d8700f0e13895566287b15` |
+| `amazing-v1.4.1.aab` | Signed Android App Bundle for Play Console upload (optional) | 1,349,899 B (1.29 MB) | `4cc34e089778894ad85aad31c8952361b64bbad9d8faa67a9c6a7c9bbee3b51a` |
 | `SHA256SUMS` | Machine-readable checksums | — | — |
 | `RELEASE_NOTES.md` | This file | — | — |
 
 ### Direct download URLs
 
-- Versioned APK: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.0/amazing-v1.4.0.apk`
+- Versioned APK: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.1/amazing-v1.4.1.apk`
 - Latest alias: `https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk`
-- App Bundle: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.0/amazing-v1.4.0.aab`
-- Checksums: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.0/SHA256SUMS`
-- Release notes: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.0/RELEASE_NOTES.md`
+- App Bundle: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.1/amazing-v1.4.1.aab`
+- Checksums: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.1/SHA256SUMS`
+- Release notes: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.1/RELEASE_NOTES.md`
 
 `https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk` always resolves to the newest published `amazing-latest.apk` asset.
 
@@ -106,23 +77,19 @@
 
 ## Verification performed for this release
 
-- `./scripts/build_shaders.sh` rebuilt all 28 SPIR-V binaries with the expanded 544-byte UBO and band helpers.
-- `./scripts/publish_release.sh` → `assembleRelease` + `bundleRelease` succeeded; `apksigner verify --verbose --print-certs` → Verifies (v2); `zipalign -c 4` → OK; manifest not debuggable; version 1.4.0 (8); SDK 28/35.
-- `aapt dump badging` confirms package `com.amazingvr.app`, label `Amazing`, versionName `1.4.0`, versionCode `8`, native ABIs `arm64-v8a` + `x86_64`; `aapt dump permissions` lists only optional `android.permission.RECORD_AUDIO`.
-- APK contents verified: `lib/arm64-v8a/libamazing.so`, `lib/x86_64/libamazing.so`, 28 compiled SPIR-V shaders and 17 WebP scene thumbnails under `assets/thumbs/`; no debug/property hooks or legacy branding strings.
-- Emulator runtime verification (Android 15 x86_64, SwiftShader Vulkan 1.3, 2400×1080):
-  - Injected band tests at a frozen `simT` across all 17 effects confirmed independent visual response to bass-only, mid-only and high-only profiles (mean absolute frame delta ranges ≈10–48 / 256 per band, with every effect reacting to all three bands).
-  - Full-audio and moderate-audio captures verified across all 17 scenes; loudness/no-white-out balancing retested after tuning, including Lotus, Helix, Prism Splat, Dreamweave and Aurora Mycelium.
-  - Final signed release APK installed and launched; VR mode opened the world-space menu with `eye 443x399, stereo scene 886x399` and rendered effect 6 (Alchemy Pulse) cleanly in stereo.
-  - Microphone/file audio pickers were compile/manifest-verified; the file FFT sampling-rate bug was fixed and compiled, and audio-path reactivity was verified end-to-end through the renderer's band inputs. Real microphone/music playback was not audible on the headless emulator.
-- `SHA256SUMS` entries for `amazing-v1.4.0.apk` and `amazing-latest.apk` match; both files are byte-identical.
+- `./scripts/build_shaders.sh` rebuilt all 28 SPIR-V binaries with the new Parallax Zome shader.
+- `./scripts/publish_release.sh` → `assembleRelease` + `bundleRelease` succeeded; `apksigner verify --verbose --print-certs` → Verifies (v2); `zipalign -c 4` → OK; manifest not debuggable; version 1.4.1 (9); SDK 28/35.
+- `aapt dump badging` confirms package `com.amazingvr.app`, label `Amazing`, versionName `1.4.1`, versionCode `9`, native ABIs `arm64-v8a` + `x86_64`; `aapt dump permissions` lists only optional `android.permission.RECORD_AUDIO`.
+- Emulator runtime verification (Android 15 x86_64, SwiftShader Vulkan 1.3, 2400×1080): signed release installed; effect 14 selected and verified in flat mode (clean capture with UI hidden) and stereo VR (lens-warped per-eye view); filmstrip shows 8 rounded cards with the active frame following the pointer; layered parallax (islands/rosette/leaves/filmstrip views) rendered without shader errors.
+- Updated `docs/screenshots/14_parallax_zome_clean.png`, `docs/screenshots/hd/15_parallax_zome.png` and `docs/screenshots/web/screens/15_parallax_zome.webp` with the new capture.
+- `SHA256SUMS` entries for `amazing-v1.4.1.apk` and `amazing-latest.apk` match; both files are byte-identical.
 
 ## Install
 
 ```bash
-curl -L -o amazing-v1.4.0.apk \
-  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.0/amazing-v1.4.0.apk
-adb install -r amazing-v1.4.0.apk
+curl -L -o amazing-v1.4.1.apk \
+  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.1/amazing-v1.4.1.apk
+adb install -r amazing-v1.4.1.apk
 adb shell am start -n com.amazingvr.app/.MainActivity
 ```
 
@@ -132,8 +99,8 @@ Or open the showcase at https://hdlopesrocha.github.io/amazing-vr/ and tap **Dow
 
 ```bash
 ./scripts/build_shaders.sh        # only if GLSL in shaders/ changed
-./scripts/publish_release.sh      # builds, verifies signature/zipalign/debuggable, stages amazing-v1.4.0.apk, amazing-latest.apk, amazing-v1.4.0.aab, SHA256SUMS
-git add releases && git commit -m "release: v1.4.0" && git tag v1.4.0 && git push origin master --tags
+./scripts/publish_release.sh      # builds, verifies signature/zipalign/debuggable, stages amazing-v1.4.1.apk, amazing-latest.apk, amazing-v1.4.1.aab, SHA256SUMS
+git add releases && git commit -m "release: v1.4.1" && git tag v1.4.1 && git push origin master --tags
 ```
 
 Pushing the tag triggers the **Release APK** workflow, which creates/updates the GitHub Release and uploads the assets. Pushing the source (or running the **Deploy Vue showcase** workflow) updates the `gh-pages` branch and GitHub Pages.

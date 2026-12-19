@@ -289,7 +289,7 @@ export const effects = [
     kicker: 'Light field · Depth layers',
     short: 'Three painted depth layers shear with the view, refocus through a two-tap aperture and replay in an 8-view strip.',
     description:
-      'A light-field vignette built from explicit depth strata: a far cosmic lake with sun mandala and water shimmer, a mid rosette with islands, orbs and bezier ribbons, and a near layer of enormous petals and bokeh. A two-tap aperture softens the foreground around the sharp middle layer, while an eight-cell filmstrip shows the same scene sliding through horizontal view offsets.',
+      'A refined light-field lake scene built from explicit depth strata: a far twilight sky with stars, cloud bands, a segmented sun mandala, wavy ridges and a misted ripple lake; a mid layer of faceted floating Zome islands, a crisp gold-rimmed 8/12-fold rosette, satin ribbons and glowing orbs; and a near layer of compact framed leaves with veins and aperture-softened bokeh. Pointer drag, motion and bass/mid/high bands shear the layers, while eight rounded light-field cards at the bottom show the scene from distinct horizontal view offsets with a bright active-frame highlight.',
     bullets: [
       'Layer disparities 0.12 / 0.52 / 1.0 sheared by pointer and motion.',
       'Two-tap near-layer aperture for foreground bokeh without touching the mid rosette.',
