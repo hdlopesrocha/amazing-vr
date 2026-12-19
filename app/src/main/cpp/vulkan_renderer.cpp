@@ -1111,8 +1111,8 @@ struct VulkanRenderer::Impl {
 
         // texture descriptor sets
         texDummy = allocTexSet(); writeTexSet(texDummy, dummyImg.view, sampClamp, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-        texRd = allocTexSet(); writeTexSet(texRd, rdImg.view, sampClamp, VK_IMAGE_LAYOUT_GENERAL);
-        texTrail = allocTexSet(); writeTexSet(texTrail, trailImg.view, sampClamp, VK_IMAGE_LAYOUT_GENERAL);
+        texRd = allocTexSet(); writeTexSet(texRd, rdImg.view, sampRepeat, VK_IMAGE_LAYOUT_GENERAL);
+        texTrail = allocTexSet(); writeTexSet(texTrail, trailImg.view, sampRepeat, VK_IMAGE_LAYOUT_GENERAL);
         for (int i = 0; i < 3; ++i) {
             texPattern[i] = allocTexSet();
             writeTexSet(texPattern[i], patternImg[i].view, sampRepeat, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
@@ -1257,7 +1257,9 @@ struct VulkanRenderer::Impl {
         destroySceneTargets();
         sceneTargetsStereo = stereo;
         float scale = qualityScaleForEffect(st.effect);
-        eyeW = std::max(48, static_cast<int>(extent.width * scale));
+        // Stereo render targets are per-eye: each eye uses half the swapchain width so
+        // eyeW / sceneH matches the final per-eye viewport aspect (and camera projection).
+        eyeW = std::max(48, static_cast<int>(extent.width * (stereo ? 0.5f : 1.0f) * scale));
         sceneH = std::max(48, static_cast<int>(extent.height * scale));
         sceneTotalW = eyeW * (stereo ? 2 : 1);
         sceneColor = createImage2D(sceneTotalW, sceneH, hdrFormat,

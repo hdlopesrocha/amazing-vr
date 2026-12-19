@@ -1,6 +1,6 @@
 {
   "name": "amazing-vulkan-lab-web",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "private": true,
   "description": "Vue showcase and download site for Amazing (native Android Vulkan app)",
   "type": "module",

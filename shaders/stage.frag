@@ -1116,50 +1116,74 @@ vec3 fxAurora(vec2 p, vec2 uv, float t) {
 
 #endif
 void main() {
-    vec2 uv = vUv;
     float aspect = u.fx2.y;
-    vec2 p = vec2((uv.x - 0.5) * aspect, (0.5 - uv.y)); // y-up stage coordinates, height-normalised
-    float T = u.camRight.w;
-    vec3 col = vec3(0.0);
+    float tanHalf = u.camFwd.w;
+    vec2 ndc = vec2(vUv.x * 2.0 - 1.0, 1.0 - vUv.y * 2.0);
+    // Per-eye view ray from the camera (flat: origin; VR: IPD-offset eye position).
+    vec3 rayDir = normalize(u.camFwd.xyz
+                          + u.camRight.xyz * (ndc.x * aspect * tanHalf)
+                          + u.camUp.xyz * (ndc.y * tanHalf));
+    vec3 col = vec3(0.003, 0.004, 0.012);
+    // The procedural stage is a plane fixed in world space at z = -2.65 (matches
+    // kStageDepth in vulkan_renderer.cpp). Looking around shifts/parallaxes the stage
+    // instead of leaving fullscreen effects frozen to the screen.
+    if (rayDir.z < -0.02) {
+        const float stageDepth = 2.65;
+        float rayT = (-stageDepth - u.camPos.z) / rayDir.z;
+        vec3 hit = u.camPos.xyz + rayDir * rayT;
+        // Scenes with 3D geometry (meshes, tree, splats, ribbons) keep the flat/FOV stage
+        // scale so background artwork aligns with their world-space geometry. Pure stage
+        // scenes fill the current viewport and adapt their layout via u.fx2.y.
+        float invViewH = 1.0 / (2.0 * stageDepth * tanHalf);
+        float invStageH = 1.0 / (2.0 * stageDepth * 0.624869352); // tan(32 deg)
 #if STAGE_EFFECT == 0
-    int effect = int(u.fx.x + 0.5);
-    if (effect == 5) col = fxZomePortals(p, uv, T);
-    else if (effect == 6) col = fxAlchemy(p, uv, T);
-    else if (effect == 7) col = chromaticBreath(p, uv, T, 1.0);
-    else if (effect == 8) col = fxTuringAura(p, uv, T);
-    else if (effect == 9) col = fxCymatic(p, uv, T);
-    else if (effect == 10) col = fxLumenBg(p, uv, T);
-    else if (effect == 11) col = fxMycelial(p, uv, T);
-    else if (effect == 12) col = fxSplatBg(p, uv, T);
-    else if (effect == 13) col = fxEinstein(p, uv, T);
-    else if (effect == 14) col = fxParallax(p, uv, T);
-    else if (effect == 15) col = fxDreamweave(p, uv, T);
-    else if (effect == 16) col = fxAurora(p, uv, T);
-    else col = backdropSpace(p, uv, T);
-#elif STAGE_EFFECT == 5
-    col = fxZomePortals(p, uv, T);
-#elif STAGE_EFFECT == 6
-    col = fxAlchemy(p, uv, T);
-#elif STAGE_EFFECT == 7
-    col = chromaticBreath(p, uv, T, 1.0);
-#elif STAGE_EFFECT == 8
-    col = fxTuringAura(p, uv, T);
-#elif STAGE_EFFECT == 9
-    col = fxCymatic(p, uv, T);
-#elif STAGE_EFFECT == 10
-    col = fxLumenBg(p, uv, T);
-#elif STAGE_EFFECT == 11
-    col = fxMycelial(p, uv, T);
-#elif STAGE_EFFECT == 12
-    col = fxSplatBg(p, uv, T);
-#elif STAGE_EFFECT == 13
-    col = fxEinstein(p, uv, T);
-#elif STAGE_EFFECT == 14
-    col = fxParallax(p, uv, T);
-#elif STAGE_EFFECT == 15
-    col = fxDreamweave(p, uv, T);
-#elif STAGE_EFFECT == 16
-    col = fxAurora(p, uv, T);
+        int effect = int(u.fx.x + 0.5);
+        bool worldAligned = (effect == 6 || effect == 8 || effect == 10 || effect == 12 || effect == 16);
+#else
+        bool worldAligned = (STAGE_EFFECT == 6 || STAGE_EFFECT == 8 || STAGE_EFFECT == 10 || STAGE_EFFECT == 12 || STAGE_EFFECT == 16);
 #endif
+        vec2 p = hit.xy * (worldAligned ? invStageH : invViewH);
+        vec2 uv = vec2(p.x / aspect + 0.5, 0.5 - p.y);
+        float T = u.camRight.w;
+#if STAGE_EFFECT == 0
+        if (effect == 5) col = fxZomePortals(p, uv, T);
+        else if (effect == 6) col = fxAlchemy(p, uv, T);
+        else if (effect == 7) col = chromaticBreath(p, uv, T, 1.0);
+        else if (effect == 8) col = fxTuringAura(p, uv, T);
+        else if (effect == 9) col = fxCymatic(p, uv, T);
+        else if (effect == 10) col = fxLumenBg(p, uv, T);
+        else if (effect == 11) col = fxMycelial(p, uv, T);
+        else if (effect == 12) col = fxSplatBg(p, uv, T);
+        else if (effect == 13) col = fxEinstein(p, uv, T);
+        else if (effect == 14) col = fxParallax(p, uv, T);
+        else if (effect == 15) col = fxDreamweave(p, uv, T);
+        else if (effect == 16) col = fxAurora(p, uv, T);
+        else col = backdropSpace(p, uv, T);
+#elif STAGE_EFFECT == 5
+        col = fxZomePortals(p, uv, T);
+#elif STAGE_EFFECT == 6
+        col = fxAlchemy(p, uv, T);
+#elif STAGE_EFFECT == 7
+        col = chromaticBreath(p, uv, T, 1.0);
+#elif STAGE_EFFECT == 8
+        col = fxTuringAura(p, uv, T);
+#elif STAGE_EFFECT == 9
+        col = fxCymatic(p, uv, T);
+#elif STAGE_EFFECT == 10
+        col = fxLumenBg(p, uv, T);
+#elif STAGE_EFFECT == 11
+        col = fxMycelial(p, uv, T);
+#elif STAGE_EFFECT == 12
+        col = fxSplatBg(p, uv, T);
+#elif STAGE_EFFECT == 13
+        col = fxEinstein(p, uv, T);
+#elif STAGE_EFFECT == 14
+        col = fxParallax(p, uv, T);
+#elif STAGE_EFFECT == 15
+        col = fxDreamweave(p, uv, T);
+#elif STAGE_EFFECT == 16
+        col = fxAurora(p, uv, T);
+#endif
+    }
     outColor = vec4(max(col, 0.0), 1.0);
 }
