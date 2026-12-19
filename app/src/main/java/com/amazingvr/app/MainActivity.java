@@ -84,6 +84,7 @@ public final class MainActivity extends Activity implements VulkanView.Listener 
             NativeBridge.setSensors(rot, gyro, accel, linear);
             if (sceneMenu != null) sceneMenu.onRotation(rot);
         });
+        if (sceneMenu != null) sceneMenu.setGazeAvailable(sensors.hasRotationSensor());
 
         // Push defaults as soon as the renderer may already exist.
         applyParams();

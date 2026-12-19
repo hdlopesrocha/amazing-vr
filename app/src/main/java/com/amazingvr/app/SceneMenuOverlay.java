@@ -8,6 +8,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -30,6 +31,13 @@ public final class SceneMenuOverlay extends View {
     private static final float VW = 800f, VH = 720f;
     private static final long DWELL_MS = 1100L;
     private static final long LOCKOUT_MS = 650L;
+    private static final float GAZE_YAW_DEG = 32f;      // head yaw mapped across the whole menu width
+    private static final float GAZE_PITCH_DEG = 22f;    // head pitch mapped across the whole menu height
+    private static final float GAZE_MARGIN = 4f;        // overscan so header buttons stay reachable
+    private static final float FOCUS_HYSTERESIS = 8f;   // keeps focus stable on small buttons
+    private static final long CLAMP_RECENTER_MS = 1400L;
+    private static final int MESH_COLS = 32, MESH_ROWS = 28;
+    private static final int MENU_BMP_H = 800;
 
     private static final String[] THUMB_FILES = {
             "01_lotus_mandala.webp", "02_helix_spirals.webp", "03_flowing_ribbons.webp",
@@ -42,7 +50,7 @@ public final class SceneMenuOverlay extends View {
 
     // Item types
     private static final int T_SCENE = 0, T_CLOSE = 1, T_AUDIO = 2, T_PAL_PREV = 3, T_PAL_NEXT = 4,
-            T_MOTION = 5, T_PARAM = 6, T_TOGGLE = 7, T_MODE = 8;
+            T_MOTION = 5, T_PARAM = 6, T_TOGGLE = 7, T_MODE = 8, T_RECENTER = 9;
 
     private static final int COL_TEXT = 0xFFF3F0FF;
     private static final int COL_MUTED = 0xFFA9B6D8;
@@ -86,12 +94,27 @@ public final class SceneMenuOverlay extends View {
     private float dwellProgress = 0f;
 
     // Gaze state (stereo VR)
+    private volatile boolean gazeAvailable = true;
     private volatile boolean hasGaze = false;
     private volatile float gazeTargetX = VW * 0.5f, gazeTargetY = VH * 0.5f;
     private float gazeX = VW * 0.5f, gazeY = VH * 0.5f;
     private float[] refRight, refUp, refFwd;
+    private volatile float[] lastRight, lastUp, lastFwd; // latest head basis (kept even while the menu is closed)
     private boolean hasGazeRef = false;
     private float lastYawDeg = 0f, lastPitchDeg = 0f;
+    private volatile long gazeClampedSinceMs = 0L;
+
+    // VR menu rendering: drawn to an offscreen bitmap, then mesh-warped per eye with the same
+    // barrel pre-distortion as the Vulkan scene so the menu is sharp, geometrically aligned and
+    // actually focusable through phone-HMD lenses.
+    private Bitmap menuBitmap;
+    private Canvas menuCanvas;
+    private float[] warpDest;
+    private float[] meshVerts;
+    private int meshW = 0, meshH = 0;
+    private float meshAspect = 0f, meshK = Float.NaN;
+    private final Paint dimPaint = new Paint();
+    private final Paint meshPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
     private static final class Item {
         int type;
@@ -107,23 +130,40 @@ public final class SceneMenuOverlay extends View {
         @Override public void run() {
             if (!open || destroyed) return;
             boolean vr = activity.outputMode() == 1;
-            if (vr && hasGaze && hasGazeRef) {
+            if (vr && gazeAvailable && hasGaze && hasGazeRef) {
                 float k = 0.30f;
                 gazeX += (gazeTargetX - gazeX) * k;
                 gazeY += (gazeTargetY - gazeY) * k;
-                int idx = itemAt(gazeX, gazeY);
                 long now = System.currentTimeMillis();
-                if (idx >= 0 && idx == hovered) {
-                    if (now >= lockoutUntilMs) {
-                        if (hoverStartMs == 0L) hoverStartMs = now;
-                        dwellProgress = Math.min(1f, (now - hoverStartMs) / (float) DWELL_MS);
-                        if (dwellProgress >= 1f) {
-                            activate(items.get(idx));
-                            hoverStartMs = 0L;
-                            dwellProgress = 0f;
-                            lockoutUntilMs = now + LOCKOUT_MS;
-                            hovered = -1;
-                        }
+                int idx = itemAt(gazeX, gazeY);
+                // Hysteresis: keep the focused item while the reticle is only slightly outside it
+                // (or jittering onto a neighbouring small button) so the dwell timer can finish.
+                if (hovered >= 0 && hovered < items.size() && idx != hovered &&
+                        withinExpanded(items.get(hovered).rect, gazeX, gazeY, FOCUS_HYSTERESIS)) {
+                    idx = hovered;
+                }
+                // If the gaze stays clamped at the edge of the menu over empty space (for example
+                // because the phone moved after the menu opened), re-centre the reference pose.
+                long clampedSince = gazeClampedSinceMs;
+                if (clampedSince != 0L && now - clampedSince >= CLAMP_RECENTER_MS && idx < 0) {
+                    recenterGaze();
+                    invalidate();
+                    handler.postDelayed(this, 33);
+                    return;
+                }
+                if (now < lockoutUntilMs) {
+                    hovered = idx;
+                    hoverStartMs = 0L;
+                    dwellProgress = 0f;
+                } else if (idx >= 0 && idx == hovered) {
+                    if (hoverStartMs == 0L) hoverStartMs = now;
+                    dwellProgress = Math.min(1f, (now - hoverStartMs) / (float) DWELL_MS);
+                    if (dwellProgress >= 1f) {
+                        activate(items.get(idx));
+                        hoverStartMs = 0L;
+                        dwellProgress = 0f;
+                        lockoutUntilMs = now + LOCKOUT_MS;
+                        hovered = -1;
                     }
                 } else {
                     hovered = idx;
@@ -146,6 +186,9 @@ public final class SceneMenuOverlay extends View {
         setVisibility(GONE);
         setClickable(true);
         setFocusable(true);
+        dimPaint.setColor(0xC4050714);
+        meshPaint.setFilterBitmap(true);
+        meshPaint.setAntiAlias(true);
         buildItems();
         loadThumbnails();
     }
@@ -170,9 +213,10 @@ public final class SceneMenuOverlay extends View {
 
     private void buildItems() {
         items.clear();
-        // Header buttons: mode toggle (FLAT / VR) and close
+        // Header buttons: recenter, mode toggle (FLAT / VR) and close
         items.add(new Item(T_CLOSE, 0, 0, 712, 10, 782, 42));
         items.add(new Item(T_MODE, 0, 0, 632, 10, 704, 42));
+        items.add(new Item(T_RECENTER, 0, 0, 532, 10, 624, 42));
         // 17 scene cards: 5 columns x 4 rows
         for (int i = 0; i < MainActivity.EFFECT_COUNT; i++) {
             int col = i % 5, row = i / 5;
@@ -224,10 +268,54 @@ public final class SceneMenuOverlay extends View {
         gazeY = gazeTargetY = VH * 0.5f;
         hasGaze = false;
         hasGazeRef = false;
+        gazeClampedSinceMs = 0L;
+        lastYawDeg = 0f; lastPitchDeg = 0f;
+        // Anchor the menu to the most recent head pose immediately so the reticle is live even
+        // before the next sensor sample arrives.
+        if (gazeAvailable && lastRight != null) {
+            refRight = lastRight; refUp = lastUp; refFwd = lastFwd;
+            hasGazeRef = true;
+            hasGaze = true;
+        }
         setVisibility(VISIBLE);
         invalidate();
         handler.removeCallbacks(tick);
         handler.post(tick);
+    }
+
+    /** Enables/disables head-tracked gaze (e.g. when the device has no rotation-vector sensor). */
+    public void setGazeAvailable(boolean available) {
+        gazeAvailable = available;
+        if (!available) {
+            hasGaze = false;
+            hasGazeRef = false;
+            hovered = touchHovered;
+            hoverStartMs = 0L;
+            dwellProgress = 0f;
+            gazeClampedSinceMs = 0L;
+        }
+        if (open) invalidate();
+    }
+
+    /** Re-anchors the gaze reference pose to the current head orientation (reticle returns to centre). */
+    public void recenterGaze() {
+        hasGazeRef = false;
+        hasGaze = false;
+        gazeClampedSinceMs = 0L;
+        gazeX = gazeTargetX = VW * 0.5f;
+        gazeY = gazeTargetY = VH * 0.5f;
+        hovered = -1;
+        hoverStartMs = 0L;
+        dwellProgress = 0f;
+        lockoutUntilMs = 0L;
+        lastYawDeg = 0f;
+        lastPitchDeg = 0f;
+        if (gazeAvailable && lastRight != null) {
+            refRight = lastRight; refUp = lastUp; refFwd = lastFwd;
+            hasGazeRef = true;
+            hasGaze = true;
+        }
+        invalidate();
     }
 
     public void close() {
@@ -238,7 +326,7 @@ public final class SceneMenuOverlay extends View {
         open = false;
         hovered = -1; touchHovered = -1; dwellProgress = 0f;
         handler.removeCallbacks(tick);
-        hasGaze = false; hasGazeRef = false;
+        hasGaze = false; hasGazeRef = false; gazeClampedSinceMs = 0L;
         setVisibility(GONE);
     }
 
@@ -252,6 +340,7 @@ public final class SceneMenuOverlay extends View {
         for (int i = 0; i < thumbs.length; i++) {
             if (thumbs[i] != null) { try { thumbs[i].recycle(); } catch (Throwable ignored) { } thumbs[i] = null; }
         }
+        if (menuBitmap != null) { try { menuBitmap.recycle(); } catch (Throwable ignored) { } menuBitmap = null; menuCanvas = null; }
     }
 
     // ------------------------------------------------------------------ gaze math
@@ -265,9 +354,10 @@ public final class SceneMenuOverlay extends View {
         float[] up = normalize(new float[]{c1[0] - right[0] * d, c1[1] - right[1] * d, c1[2] - right[2] * d});
         float[] fwd = normalize(cross(up, right));
         up = normalize(cross(right, fwd));
-        if (!open || activity.outputMode() != 1) return;
+        lastRight = right; lastUp = up; lastFwd = fwd;
+        if (!open || activity.outputMode() != 1 || !gazeAvailable) return;
         if (!hasGazeRef) {
-            refRight = right; refUp = up; refFwd = fwd;
+            refRight = lastRight; refUp = lastUp; refFwd = lastFwd;
             hasGazeRef = true;
             lastYawDeg = 0f; lastPitchDeg = 0f;
             gazeTargetX = VW * 0.5f; gazeTargetY = VH * 0.5f;
@@ -278,10 +368,17 @@ public final class SceneMenuOverlay extends View {
         float yaw = (float) Math.toDegrees(Math.atan2(dot(fwd, refRight), yf));
         float pitch = (float) Math.toDegrees(Math.asin(clamp(dot(fwd, refUp), -1f, 1f)));
         lastYawDeg = yaw; lastPitchDeg = pitch;
-        float nx = clamp(yaw / 26f, -1f, 1f);
-        float ny = clamp(pitch / 17f, -1f, 1f);
-        gazeTargetX = VW * 0.5f + nx * (VW * 0.5f - 36f);
-        gazeTargetY = VH * 0.5f - ny * (VH * 0.5f - 36f);
+        float nx = clamp(yaw / GAZE_YAW_DEG, -1f, 1f);
+        float ny = clamp(pitch / GAZE_PITCH_DEG, -1f, 1f);
+        // Cover the complete panel, including the header buttons (FLAT / RECENTER / CLOSE).
+        gazeTargetX = VW * 0.5f + nx * (VW * 0.5f - GAZE_MARGIN);
+        gazeTargetY = VH * 0.5f - ny * (VH * 0.5f - GAZE_MARGIN);
+        boolean clamped = Math.abs(nx) >= 0.999f || Math.abs(ny) >= 0.999f;
+        if (clamped) {
+            if (gazeClampedSinceMs == 0L) gazeClampedSinceMs = System.currentTimeMillis();
+        } else {
+            gazeClampedSinceMs = 0L;
+        }
         hasGaze = true;
     }
 
@@ -297,11 +394,26 @@ public final class SceneMenuOverlay extends View {
     private static float clamp(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
     // ------------------------------------------------------------------ item lookup & activation
+    private static boolean withinExpanded(RectF r, float x, float y, float margin) {
+        return x >= r.left - margin && x <= r.right + margin && y >= r.top - margin && y <= r.bottom + margin;
+    }
+
     private int itemAt(float x, float y) {
         for (int i = items.size() - 1; i >= 0; i--) {
             if (items.get(i).rect.contains(x, y)) return i;
         }
-        return -1;
+        // Generous edge targeting for gaze: if the reticle is just outside a small button
+        // (+/- steppers, toggles), snap to the nearest item within a few virtual pixels.
+        int best = -1;
+        float bestD2 = 18f * 18f;
+        for (int i = 0; i < items.size(); i++) {
+            RectF r = items.get(i).rect;
+            float dx = x < r.left ? r.left - x : (x > r.right ? x - r.right : 0f);
+            float dy = y < r.top ? r.top - y : (y > r.bottom ? y - r.bottom : 0f);
+            float d2 = dx * dx + dy * dy;
+            if (d2 < bestD2) { bestD2 = d2; best = i; }
+        }
+        return best;
     }
 
     private void activate(Item item) {
@@ -328,6 +440,9 @@ public final class SceneMenuOverlay extends View {
                 break;
             case T_MOTION:
                 activity.toggleSensors();
+                break;
+            case T_RECENTER:
+                recenterGaze();
                 break;
             case T_PARAM: {
                 float old = activity.params[item.value];
@@ -399,43 +514,130 @@ public final class SceneMenuOverlay extends View {
         return vp;
     }
 
+    // ------------------------------------------------------------------ lens warp (matches shaders/post.frag vrWarp)
+    private static void vrWarp(float lx, float ly, float aspect, float k, float[] out) {
+        float cx = (lx - 0.5f) * 2f * aspect, cy = (ly - 0.5f) * 2f;
+        float r2 = cx * cx + cy * cy;
+        float f = 1f + k * r2 + 0.30f * k * k * r2 * r2;
+        out[0] = (cx * f) / (2f * aspect) + 0.5f;
+        out[1] = (cy * f) / 2f + 0.5f;
+    }
+
+    private static void invVrWarp(float u, float v, float aspect, float k, float[] out) {
+        float sx = (u - 0.5f) * 2f * aspect, sy = (v - 0.5f) * 2f;
+        float px = sx, py = sy;
+        for (int i = 0; i < 7; i++) {
+            float r2 = px * px + py * py;
+            float f = 1f + k * r2 + 0.30f * k * k * r2 * r2;
+            px = sx / f;
+            py = sy / f;
+        }
+        out[0] = px / (2f * aspect) + 0.5f;
+        out[1] = py / 2f + 0.5f;
+    }
+
+    private float[] touchToVirtual(float sx, float sy) {
+        float w = Math.max(1, getWidth()), h = Math.max(1, getHeight());
+        boolean vr = activity.outputMode() == 1;
+        float vx, vy;
+        if (vr) {
+            float eyeW = w * 0.5f, eyeH = h;
+            int eye = sx < eyeW ? 0 : 1;
+            float localX = (sx - eye * eyeW) / eyeW;
+            float localY = sy / eyeH;
+            float aspect = eyeW / Math.max(1f, eyeH);
+            float k = clamp(activity.params[11], 0f, 0.45f);
+            ensureMenuBitmap(aspect);
+            float[] src = new float[2];
+            vrWarp(localX, localY, aspect, k, src);
+            float scale = Math.min(meshW / VW, meshH / VH);
+            float ox = (meshW - VW * scale) * 0.5f, oy = (meshH - VH * scale) * 0.5f;
+            vx = (src[0] * meshW - ox) / scale;
+            vy = (src[1] * meshH - oy) / scale;
+        } else {
+            Viewport vp = viewportForPoint(sx, sy);
+            vx = (sx - vp.ox) / vp.scale;
+            vy = (sy - vp.oy) / vp.scale;
+        }
+        return new float[]{vx, vy};
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (!open) return false;
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            Viewport vp = viewportForPoint(event.getX(), event.getY());
-            float vx = (event.getX() - vp.ox) / vp.scale;
-            float vy = (event.getY() - vp.oy) / vp.scale;
-            int idx = itemAt(vx, vy);
-            if (idx >= 0) {
-                activate(items.get(idx));
-            }
+            float[] p = touchToVirtual(event.getX(), event.getY());
+            int idx = itemAt(p[0], p[1]);
+            if (idx >= 0) activate(items.get(idx));
             return true;
         }
         return true;
     }
 
     // ------------------------------------------------------------------ draw
+    private void ensureMenuBitmap(float aspect) {
+        int th = MENU_BMP_H;
+        int tw = Math.max(600, Math.round(th * aspect));
+        if (menuBitmap == null || meshW != tw || meshH != th) {
+            if (menuBitmap != null) { try { menuBitmap.recycle(); } catch (Throwable ignored) { } }
+            menuBitmap = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888);
+            menuCanvas = new Canvas(menuBitmap);
+            meshW = tw;
+            meshH = th;
+            meshAspect = 0f;
+            meshK = Float.NaN;
+        }
+    }
+
+    private void ensureMesh(float aspect, float k, float eyeW, float eyeH) {
+        if (meshVerts != null && Math.abs(aspect - meshAspect) < 1e-4f && Math.abs(k - meshK) < 1e-4f) return;
+        float[] verts = new float[(MESH_COLS + 1) * (MESH_ROWS + 1) * 2];
+        if (warpDest == null) warpDest = new float[2];
+        int p = 0;
+        for (int j = 0; j <= MESH_ROWS; j++) {
+            float v = j / (float) MESH_ROWS;
+            for (int i = 0; i <= MESH_COLS; i++) {
+                float u = i / (float) MESH_COLS;
+                invVrWarp(u, v, aspect, k, warpDest);
+                verts[p++] = warpDest[0] * eyeW;
+                verts[p++] = warpDest[1] * eyeH;
+            }
+        }
+        meshVerts = verts;
+        meshAspect = aspect;
+        meshK = k;
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if (!open) return;
         boolean vr = activity.outputMode() == 1;
-        float w = getWidth(), h = getHeight();
-        fill.setColor(0xC4050714);
-        canvas.drawRect(0, 0, w, h, fill);
+        float w = Math.max(1, getWidth()), h = Math.max(1, getHeight());
         activity.pullStats(stats);
         if (vr) {
+            float eyeW = w * 0.5f, eyeH = h;
+            float aspect = eyeW / eyeH;
+            float k = clamp(activity.params[11], 0f, 0.45f);
+            ensureMenuBitmap(aspect);
+            menuCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
+            Viewport bvp = new Viewport();
+            bvp.regionW = meshW;
+            bvp.scale = Math.min(meshW / VW, meshH / VH);
+            bvp.ox = (meshW - VW * bvp.scale) * 0.5f;
+            bvp.oy = (meshH - VH * bvp.scale) * 0.5f;
+            drawMenu(menuCanvas, bvp, true, 0);
+            canvas.drawRect(0, 0, w, h, dimPaint);
+            ensureMesh(aspect, k, eyeW, eyeH);
             for (int eye = 0; eye < 2; eye++) {
-                Viewport vp = new Viewport();
-                vp.regionX = eye * w * 0.5f;
-                vp.regionW = w * 0.5f;
-                vp.scale = Math.min(vp.regionW / VW, h / VH);
-                vp.ox = vp.regionX + (vp.regionW - VW * vp.scale) * 0.5f;
-                vp.oy = (h - VH * vp.scale) * 0.5f;
-                drawMenu(canvas, vp, true, eye);
+                canvas.save();
+                canvas.clipRect(eye * eyeW, 0f, (eye + 1) * eyeW, h);
+                canvas.translate(eye * eyeW, 0f);
+                canvas.drawBitmapMesh(menuBitmap, MESH_COLS, MESH_ROWS, meshVerts, 0, null, 0, meshPaint);
+                canvas.restore();
             }
         } else {
+            canvas.drawRect(0, 0, w, h, dimPaint);
             Viewport vp = viewportForPoint(0, 0);
             drawMenu(canvas, vp, false, 0);
         }
@@ -456,11 +658,18 @@ public final class SceneMenuOverlay extends View {
 
         // Header
         text(c, "AMAZING // SCENE MENU", 24, 28, 17.5f, COL_ACCENT, tfMono, Paint.Align.LEFT);
-        text(c, vr ? "LOOK AT A CARD OR SETTING · HOLD TO SELECT" : "TAP A SCENE THUMBNAIL · ADJUST SETTINGS LIVE",
-                24, 44, 9.2f, COL_MUTED, tfMonoReg, Paint.Align.LEFT);
-        // Header buttons: mode toggle (VR / FLAT) and close
+        String subtitle = !vr ? "TAP A SCENE THUMBNAIL · ADJUST SETTINGS LIVE"
+                : (gazeAvailable ? "LOOK AT A CARD OR SETTING · HOLD ~1.1 s TO SELECT"
+                                 : "NO HEAD TRACKING · TOUCH TO SELECT");
+        text(c, subtitle, 24, 44, 9.2f, COL_MUTED, tfMonoReg, Paint.Align.LEFT);
+        // Header buttons: recenter (gaze), mode toggle (VR / FLAT) and close
+        Item recenterItem = itemOfType(T_RECENTER);
         Item closeItem = itemOfType(T_CLOSE);
         Item modeItem = itemOfType(T_MODE);
+        if (recenterItem != null && vr) {
+            boolean rHover = hovered >= 0 && items.get(hovered) == recenterItem;
+            drawButton(c, recenterItem.rect, "RECENTER", COL_BTN, rHover, false, 7.8f);
+        }
         if (modeItem != null) {
             boolean mHover = vr && hovered >= 0 && items.get(hovered) == modeItem;
             drawButton(c, modeItem.rect, activity.outputMode() == 1 ? "FLAT" : "VR", COL_BTN, mHover, false, 9.2f);
@@ -469,9 +678,9 @@ public final class SceneMenuOverlay extends View {
             boolean closeHover = vr && hovered >= 0 && items.get(hovered) == closeItem;
             drawButton(c, closeItem.rect, "CLOSE ×", COL_BTN_HOVER, closeHover, false, 9.4f);
         }
-        if (vr && hasGazeRef) {
+        if (vr && gazeAvailable && hasGazeRef) {
             text(c, String.format(Locale.US, "GAZE YAW %+03.0f° PIT %+03.0f°", lastYawDeg, lastPitchDeg),
-                    624, 27, 8.2f, COL_DIM, tfMonoReg, Paint.Align.RIGHT);
+                    523, 27, 7.6f, COL_DIM, tfMonoReg, Paint.Align.RIGHT);
         }
 
         // Scene cards
@@ -566,29 +775,31 @@ public final class SceneMenuOverlay extends View {
             text(c, "MIC = microphone FFT  ·  FILE = pick any music file (MediaPlayer + Visualizer FFT)",
                     36, 651, 7.8f, COL_MUTED, tfMonoReg, Paint.Align.LEFT);
         }
-        text(c, vr ? "17 SCENES · 10 FRONTIERS · LOOK AT A CARD TO SWITCH · LOOK AT × OR TAP TO CLOSE"
-                        : "17 SCENES · 10 FRONTIERS · TAP A CARD TO SWITCH · TAP CLOSE × TO RETURN",
-                36, 676, 8.6f, COL_DIM, tfMonoReg, Paint.Align.LEFT);
+        String hint = !vr ? "17 SCENES · 10 FRONTIERS · TAP A CARD TO SWITCH · TAP CLOSE × TO RETURN"
+                : (gazeAvailable ? "17 SCENES · LOOK TO AIM · HOLD ~1.1 s · RECENTER IF RETICLE DRIFTS · TOUCH ALSO WORKS"
+                                 : "17 SCENES · NO HEAD TRACKING ON THIS DEVICE · TAP CARDS AND SETTINGS");
+        text(c, hint, 36, 676, 8.3f, COL_DIM, tfMonoReg, Paint.Align.LEFT);
 
-        // Gaze cursor + dwell ring (VR)
-        if (vr && hasGaze) {
-            float cx = gazeX + (eye == 0 ? 0f : 1.5f); // slight stereo parallax
+        // Gaze cursor + dwell ring (VR). The cursor is drawn into the menu bitmap, so it receives
+        // the same barrel pre-distortion as the controls it points at.
+        if (vr && gazeAvailable && hasGaze) {
+            float cx = gazeX;
             stroke.setStyle(Paint.Style.STROKE);
-            stroke.setStrokeWidth(2.2f);
-            stroke.setColor(0xCC42F5E6);
-            c.drawCircle(cx, gazeY, 13f, stroke);
-            stroke.setColor(0x66FFFFFF);
-            stroke.setStrokeWidth(1.2f);
-            c.drawCircle(cx, gazeY, 5f, stroke);
+            stroke.setStrokeWidth(2.6f);
+            stroke.setColor(0xFF42F5E6);
+            c.drawCircle(cx, gazeY, 15f, stroke);
+            stroke.setColor(0x88FFFFFF);
+            stroke.setStrokeWidth(1.4f);
+            c.drawCircle(cx, gazeY, 6f, stroke);
             fill.setColor(COL_ACCENT);
-            c.drawCircle(cx, gazeY, 2.2f, fill);
+            c.drawCircle(cx, gazeY, 2.6f, fill);
             if (dwellProgress > 0f) {
                 stroke.setColor(COL_GOLD);
-                stroke.setStrokeWidth(3.4f);
-                RectF arc = new RectF(cx - 17f, gazeY - 17f, cx + 17f, gazeY + 17f);
+                stroke.setStrokeWidth(4f);
+                RectF arc = new RectF(cx - 20f, gazeY - 20f, cx + 20f, gazeY + 20f);
                 c.drawArc(arc, -90f, 360f * dwellProgress, false, stroke);
             }
-            if (hovered >= 0 && dwellProgress > 0f) {
+            if (hovered >= 0 && hovered < items.size() && dwellProgress > 0f) {
                 RectF hr = items.get(hovered).rect;
                 fill.setColor(0xAAFFC857);
                 c.drawRoundRect(new RectF(hr.left + 4, hr.bottom - 4, hr.left + 8 + (hr.width() - 8) * dwellProgress, hr.bottom - 1), 2, 2, fill);

@@ -77,6 +77,8 @@ public final class SensorController implements SensorEventListener {
         registered = false;
     }
 
+    public boolean hasRotationSensor() { return rotationSensor != null; }
+
     public String describeSensors() {
         StringBuilder sb = new StringBuilder();
         sb.append(rotationSensor != null ? "ROT+VEC" : "NO-ROT");

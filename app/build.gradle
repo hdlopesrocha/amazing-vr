@@ -18,8 +18,8 @@ android {
         applicationId 'com.amazingvr.app'
         minSdk 28
         targetSdk 35
-        versionCode 3
-        versionName '1.2.0'
+        versionCode 4
+        versionName '1.2.1'
         externalNativeBuild {
             cmake {
                 cppFlags '-std=c++20 -O2 -Wall -Wextra -Wno-unused-parameter'

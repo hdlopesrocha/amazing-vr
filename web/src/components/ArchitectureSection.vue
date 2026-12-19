@@ -74,7 +74,7 @@ const notes = [
     icon: Headset,
     tag: 'VR scope',
     title: 'Phone-HMD stereo with a gaze scene menu',
-    text: 'VR mode is side-by-side stereo with IPD, 84° per-eye FOV, lens pre-distortion and gyro head tracking — plus a per-eye scene menu showing all 17 thumbnails and live settings. Aim by turning your head and hold gaze for ~1.1 s to select; touch still works. Built for a phone-in-headset viewer, with no PC-tethered runtime integration.',
+    text: 'VR mode is side-by-side stereo with IPD, 84° per-eye FOV, lens pre-distortion and gyro head tracking — plus a lens-warped per-eye scene menu showing all 17 thumbnails and live settings. Aim by turning your head and hold gaze for ~1.1 s to select; RECENTER or automatic edge re-centring fixes drift, and touch still works. Built for a phone-in-headset viewer, with no PC-tethered runtime integration.',
     accent: '#ff5cb8',
   },
   {

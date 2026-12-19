@@ -363,7 +363,7 @@ export const outputs = [
     tag: 'Cardboard-style HMD',
     image: 'media/outputs/vr_stereo.webp',
     description:
-      'Two HDR eyes rendered into one stereo target, 64 mm apart with an 84° per-eye FOV. The post pass adds barrel pre-distortion, chromatic aberration and per-eye vignette; gyro head-look drives both cameras. Tap once for the stereo gaze scene menu: 17 thumbnails and live settings per eye, selected by looking at a card for ~1.1 s — then it closes to a clean headset view.',
+      'Two HDR eyes rendered into one stereo target, 64 mm apart with an 84° per-eye FOV. The post pass adds barrel pre-distortion, chromatic aberration and per-eye vignette; gyro head-look drives both cameras. Tap once for the lens-warped stereo gaze scene menu: 17 thumbnails and live settings per eye, selected by looking at a card for ~1.1 s (RECENTER if the reticle drifts) — then it closes to a clean headset view.',
     specs: ['IPD 64 mm', '84° FOV / eye', 'Lens k default 0.17', 'Chromatic fringe R/B'],
     accent: '#ff5cb8',
   },

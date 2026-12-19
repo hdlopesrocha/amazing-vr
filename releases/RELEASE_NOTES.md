@@ -1,50 +1,63 @@
-# Amazing — v1.2.0 Release
+# Amazing — v1.2.1 Release
 
-**Tag:** `v1.2.0`
+**Tag:** `v1.2.1`
 **Package:** `com.amazingvr.app`
-**Version:** `1.2.0` (versionCode `3`)
+**Version:** `1.2.1` (versionCode `4`)
 **Min SDK:** 28 (Android 9) · **Target/Compile SDK:** 35 (Android 15)
 **Native ABIs:** `arm64-v8a`, `x86_64`
 **Renderer:** native C++20 + Vulkan 1.1 (no engine, no OpenXR runtime)
 **Build type:** Release, `debuggable=false`, non-minified, native `Release` CMake build, HDR16F + D32, signed and zipaligned.
 
 **Download from the web showcase:** https://hdlopesrocha.github.io/amazing-vr/
-**Release page:** https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.2.0
+**Release page:** https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.2.1
 
-## What's new in v1.2.0
+## What's fixed in v1.2.1 — VR menu focus
+
+- **Lens-matched stereo VR menu rendering.** The VR scene menu is now drawn into an offscreen bitmap and mesh-warped per eye with the same barrel pre-distortion (`vrWarp`, lens k) used by the Vulkan post shader. Text, thumbnails, controls and the gaze reticle are sharp and geometrically aligned through phone-HMD lenses instead of a flat, distorted 2D overlay.
+- **Gaze re-centring and drift handling.**
+  - Opening the menu anchors the gaze reference immediately to the latest head pose (kept continuously, even while the menu is closed).
+  - New **RECENTER** button in the menu header re-locks the reticle to the current head direction at any time.
+  - Automatic re-centre after 1.4 s when the reticle is clamped at a screen edge over empty space (for example after moving/putting on the phone).
+- **Easier aiming and stable focus.**
+  - Gaze covers the full panel including the header buttons: ±32° yaw and ±22° pitch mapped across the complete menu.
+  - 8 px focus hysteresis keeps a hovered item while the reticle jitters near its edge; items also accept a generous 18 px edge snap so the small +/- steppers and toggles are easy to lock onto.
+  - Larger, brighter reticle and dwell ring; selecting a scene card closes the menu to the clean stereo view.
+  - Touch fallback now inverse-warps touch coordinates to match the distorted rendering.
+  - Devices without a rotation-vector sensor show `NO HEAD TRACKING · TOUCH TO SELECT` instead of an inactive reticle.
+- **Verified interactively on Android 15 x86_64 emulator (SwiftShader Vulkan 1.3):**
+  - Entering VR opens the warped per-eye menu with the reticle centred; gaze yaw/pitch readout updates live with sensor orientation changes.
+  - RECENTER touch/gaze action resets orientation to 0°/0°; dwell (1.1 s) activates hovered controls (verified by gaze-toggle of `AUTO PAL`).
+  - Touch selection on the warped thumbnail grid switched to Helix Spirals and closed the menu to a clean stereo VR view; tapping the canvas once reopened the VR menu.
+
+## Included from v1.2.0 — audio reactivity and the interactive scene menu
 
 - **Live audio-reactive effects — microphone or picked music file**
-  - Tap **AUDIO** in the bottom toolbar (cycles `SYNTH → MIC → FILE…`) or open **SCENES** and pick `SYNTH / MIC / FILE…` directly.
-  - **MIC:** `AudioRecord` captures the microphone and an on-device FFT extracts level, bass, mid, treble and beat onset. Android asks for the optional `RECORD_AUDIO` permission the first time you enable microphone or file analysis.
-  - **FILE:** pick any audio file through the system file picker; `MediaPlayer` plays it on a loop while Android `Visualizer` supplies FFT/waveform data for the same band analysis.
-  - Audio bands and beat override the synthesised 120 BPM control signals, MOD sources, beat pulse and Alchemy energy buffers, so every effect reacts to the music. With no audio source the built-in synth clock takes over seamlessly.
-  - The HUD and scene menu show the active source, level, bass/mid/high and beat meter.
-- **VR gaze-driven scene menu**
-  - Entering **VR** mode opens a stereo per-eye scene menu showing all 17 scenes as thumbnails plus live settings.
-  - Aim with your head: the gaze reticle follows head rotation relative to the menu reference frame; hold gaze on a card or button for ~1.1 s (dwell ring fills) to activate it. Touch selection still works as a fallback.
-  - Selecting a scene closes the menu to the clean stereo view. Tap the canvas once in VR to reopen the gaze menu at any time.
-  - Gaze-accessible settings: audio source (`SYNTH` / `MIC` / `FILE…`), Color Story previous/next (12 palettes), motion on/off, time dilation, motion gain, bloom, exposure, fader, VR lens distortion, mirror, depth, LUT, auto palette, fade white, plus `FLAT` / `VR` mode toggle and `CLOSE`.
-- **Interactive scene browser with thumbnails & settings**
-  - New **SCENES** overlay works in both flat mode (touch) and stereo VR (gaze + touch): 17 packaged WebP thumbnails, current-scene highlight, audio source controls and the same live settings as the VR menu.
-- **New manifest permission:** `android.permission.RECORD_AUDIO` (optional; requested only when you choose microphone or file FFT). Audio is analysed on-device and never leaves the phone. No INTERNET permission.
+  - Touch **AUDIO** in the bottom toolbar or choose `SYNTH / MIC / FILE…` in the scene menu.
+  - **MIC:** `AudioRecord` + on-device FFT extracts level, bass, mid, treble and bass-onset beat (optional `RECORD_AUDIO` runtime permission).
+  - **FILE:** system file picker (`audio/*`) → `MediaPlayer` loops the track while `Visualizer` supplies waveform/FFT analysis for the same band mapping.
+  - Audio bands and beat override the synthesised 120 BPM control signals, MOD sources, beat pulse and Alchemy energy buffers; without audio the synth clock takes over.
+- **Gaze / touch scene menu with thumbnails and live settings**
+  - 17 packaged WebP thumbnails, current scene highlight, audio source (`SYNTH / MIC / FILE…`), palette prev/next, motion toggle, time dilation, motion gain, bloom, exposure, fader, lens distortion, mirror, depth, LUT, auto palette, fade white, `FLAT / VR`, `RECENTER` and `CLOSE`.
+  - Flat mode: touch-driven. Stereo VR: per-eye lens-warped rendering with head-tracked gaze cursor + 1.1 s dwell; touch fallback. Tap canvas once in VR to reopen the menu.
+- **Optional manifest permission:** `android.permission.RECORD_AUDIO` only. Audio never leaves the device; no INTERNET permission.
 
 ## Assets
 
 | File | Purpose | Size | SHA-256 |
 |---|---|---|---|
-| `amazing-v1.2.0.apk` | Signed, zipaligned APK pinned to this release | 1,511,429 B (1.44 MB) | `08ceade3e0debf38df988c2f52f489b2f76f4caefe3abece68cbc0a347b6f4bd` |
-| `amazing-latest.apk` | Byte-identical “latest” alias of the APK | 1,511,429 B (1.44 MB) | `08ceade3e0debf38df988c2f52f489b2f76f4caefe3abece68cbc0a347b6f4bd` |
-| `amazing-v1.2.0.aab` | Signed Android App Bundle for Play Console upload (optional) | 1,271,170 B (1.21 MB) | `e5262e03efb6b07440f4173087e07708aefc40029520ecc84bfbee9d443fc0a5` |
+| `amazing-v1.2.1.apk` | Signed, zipaligned APK pinned to this release | 1,511,429 B (1.44 MB) | `1cd6e0e0d42db32800b607e74a8588d985509ed51b19489776fac0c90d9532b8` |
+| `amazing-latest.apk` | Byte-identical “latest” alias of the APK | 1,511,429 B (1.44 MB) | `1cd6e0e0d42db32800b607e74a8588d985509ed51b19489776fac0c90d9532b8` |
+| `amazing-v1.2.1.aab` | Signed Android App Bundle for Play Console upload (optional) | 1,273,732 B (1.21 MB) | `57864d423caaa956c196947eb77ec3dbc3414f5a5d985717f7706f2c3299d292` |
 | `SHA256SUMS` | Machine-readable checksums | — | — |
 | `RELEASE_NOTES.md` | This file | — | — |
 
 ### Direct download URLs
 
-- Versioned APK: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.2.0/amazing-v1.2.0.apk`
+- Versioned APK: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.2.1/amazing-v1.2.1.apk`
 - Latest alias: `https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk`
-- App Bundle: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.2.0/amazing-v1.2.0.aab`
-- Checksums: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.2.0/SHA256SUMS`
-- Release notes: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.2.0/RELEASE_NOTES.md`
+- App Bundle: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.2.1/amazing-v1.2.1.aab`
+- Checksums: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.2.1/SHA256SUMS`
+- Release notes: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.2.1/RELEASE_NOTES.md`
 
 `https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk` always resolves to the newest published `amazing-latest.apk` asset.
 
@@ -57,29 +70,20 @@
 - **APK signer certificate SHA-1:** `2fbb4ea9ba75bd69c5dd88635a6d992d4c805080`
 - For Google Play, enrol this key as the upload key (Play App Signing) before the first upload.
 
-## Highlights
-
-- 17 real-time Vulkan effects: Lotus Mandala, Helix Spirals, Flowing Ribbons, Swarm Vortex, Particle Fields, Zome Portals, Alchemy Pulse, plus all ten Creative Frontiers (Chromatic Breath, Turing Bloom, Cymatic Corolla, Lumen Roots, Mycelial Choir, Prism Splat Blossom, Einstein Corolla, Parallax Zome, Dreamweave, Aurora Mycelium).
-- Gyro/rotation-vector head tracking and accelerometer/linear-acceleration motion reactivity plus live microphone/music-file audio reactivity (level, bass, mid, treble, beat).
-- Output modes: Flat/VJ, stereo phone-HMD VR with per-eye projection, IPD, lens pre-distortion, chromatic aberration and a gaze-driven stereo scene menu; 360° equirectangular and 180° fulldome (six-face cubemap capture + reprojection).
-- 17 packaged scene thumbnails, live settings and audio source controls in the interactive scene menu.
-- Only the hand-compiled per-effect SPIR-V (`stage5..16`, `postFlat`, `postCube`, etc.) is packaged; no auto-compiled duplicate shader assets.
-- Companion Vue 3 showcase & download site (GitHub Pages + `gh-pages` branch).
-
 ## Verification performed for this release
 
-- `./scripts/publish_release.sh` → `assembleRelease` + `bundleRelease` succeeded; `apksigner verify --verbose --print-certs` → Verifies (v2); `zipalign -c 4` → OK; manifest not debuggable; version 1.2.0 (3); SDK 28/35.
-- `aapt dump badging` confirms package `com.amazingvr.app`, label `Amazing`, versionName `1.2.0`, versionCode `3`, native ABIs `arm64-v8a` + `x86_64`; `aapt dump permissions` lists only optional `android.permission.RECORD_AUDIO`.
-- APK contents verified: `lib/arm64-v8a/libamazing.so`, `lib/x86_64/libamazing.so` and all 17 WebP scene thumbnails under `assets/thumbs/`; legacy-branding scan and dex/native compile passed.
-- `SHA256SUMS` entries for `amazing-v1.2.0.apk` and `amazing-latest.apk` match; both files are byte-identical.
-- Note: interactive runtime testing on an emulator was not repeated for this build because the shared emulator was in use by another task; build, manifest, permission, asset, signing and checksum checks passed. Please report any device-specific audio/menu tuning (visualizer capture rate, mic gain) if needed.
+- `./scripts/publish_release.sh` → `assembleRelease` + `bundleRelease` succeeded; `apksigner verify --verbose --print-certs` → Verifies (v2); `zipalign -c 4` → OK; manifest not debuggable; version 1.2.1 (4); SDK 28/35.
+- `aapt dump badging` confirms package `com.amazingvr.app`, label `Amazing`, versionName `1.2.1`, versionCode `4`, native ABIs `arm64-v8a` + `x86_64`; `aapt dump permissions` lists only optional `android.permission.RECORD_AUDIO`.
+- APK contents verified: `lib/arm64-v8a/libamazing.so`, `lib/x86_64/libamazing.so` and all 17 WebP scene thumbnails under `assets/thumbs/`.
+- Emulator runtime verification (Android 15 x86_64, SwiftShader Vulkan 1.3, 2400×1080) covered VR menu focus: warped per-eye menu render, live gaze yaw/pitch response, RECENTER reset, 1.1 s dwell activation of a hovered control (`AUTO PAL`), touch selection of scene 02 → effect 1 in stereo VR mode with menu closed, and canvas tap reopening the VR menu.
+- `SHA256SUMS` entries for `amazing-v1.2.1.apk` and `amazing-latest.apk` match; both files are byte-identical.
 
 ## Install
 
 ```bash
-curl -L -o amazing-v1.2.0.apk \
-  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.2.0/amazing-v1.2.0.apk
-adb install -r amazing-v1.2.0.apk
+curl -L -o amazing-v1.2.1.apk \
+  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.2.1/amazing-v1.2.1.apk
+adb install -r amazing-v1.2.1.apk
 adb shell am start -n com.amazingvr.app/.MainActivity
 ```
 
@@ -89,8 +93,8 @@ Or open the showcase at https://hdlopesrocha.github.io/amazing-vr/ and tap **Dow
 
 ```bash
 ./scripts/build_shaders.sh        # only if GLSL in shaders/ changed
-./scripts/publish_release.sh      # builds, verifies signature/zipalign/debuggable, stages amazing-v1.2.0.apk, amazing-latest.apk, amazing-v1.2.0.aab, SHA256SUMS
-git add releases && git commit -m "release: v1.2.0" && git tag v1.2.0 && git push origin master --tags
+./scripts/publish_release.sh      # builds, verifies signature/zipalign/debuggable, stages amazing-v1.2.1.apk, amazing-latest.apk, amazing-v1.2.1.aab, SHA256SUMS
+git add releases && git commit -m "release: v1.2.1" && git tag v1.2.1 && git push origin master --tags
 ```
 
 Pushing the tag triggers the **Release APK** workflow, which creates/updates the GitHub Release and uploads the assets. Pushing the source (or running the **Deploy Vue showcase** workflow) updates the `gh-pages` branch and GitHub Pages.
