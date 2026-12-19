@@ -19,14 +19,17 @@ void main() {
     vec3 N = normalize(vNormal);
     vec3 V = normalize(vec3(0.0) - vWorld);
     float ndv = abs(dot(N, V));
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aLv = bandLevel(), aBt = bandBeat();
     vec3 col;
     if (pc.p.x > 0.5) {
         // --- Turing Bloom petal: Gray-Scott field sampled in petal-local coordinates ---
-        vec2 rdUv = vUv * vec2(0.92, 1.82) + vec2(vParams.y, vParams.z * 1.7);
+        vec2 rdUv = vUv * vec2(0.92, 1.82) + vec2(vParams.y, vParams.z * 1.7)
+                  + vec2(0.055 * aM, 0.075 * aH) * (0.6 + 0.4 * sin(pc.p.y * 0.9));
         float B = texture(uTex0, rdUv).g;
+        B = clamp(B * (0.90 + 0.16 * aB + 0.10 * aM) + 0.05 * aH, 0.0, 1.2);
         float bx = texture(uTex0, rdUv + vec2(0.012, 0.0)).g - texture(uTex0, rdUv - vec2(0.012, 0.0)).g;
         float by = texture(uTex0, rdUv + vec2(0.0, 0.012)).g - texture(uTex0, rdUv - vec2(0.0, 0.012)).g;
-        float relief = bx * 0.65 + by * 0.85;
+        float relief = (bx * 0.65 + by * 0.85) * (1.0 + 0.35 * aH);
         // B spans 0..1 (rescaled inhibitor): map it across the whole palette with embossed ridges.
         float t = clamp(0.06 + B * 0.86 + relief * 0.55, 0.0, 1.0);
         vec3 pcol = pal(t);
@@ -37,7 +40,8 @@ void main() {
         col = pcol * (0.40 + 0.72 * ndl) * (1.02 + 0.70 * B + relief * 1.15);
         col += pcol * rim * 0.62;
         col += pal(0.98) * smoothstep(0.60, 0.85, B) * 0.10;
-        col += pal(0.92) * max(relief, 0.0) * 0.95;
+        col += pal(0.92) * max(relief, 0.0) * 0.95 * (1.0 + 0.35 * aH);
+        col *= 0.94 + 0.10 * aB + 0.06 * aLv + 0.04 * aBt;
         // Dark glassy membrane where activator dominates.
         col = mix(col, pcol * 0.36 + pal(0.14) * 0.10, smoothstep(0.55, 0.18, B) * 0.45);
         // Translucent cup edge and glowing tip.
@@ -63,8 +67,10 @@ void main() {
         col = base * diff * grad * (0.86 + 0.20 * vein);
         col = mix(col, base * 1.30 + pal(0.95) * 0.14, midrib * 0.22);
         col = mix(col, base * 0.48, smoothstep(0.42, 1.0, vUv.x) * 0.35 * (1.0 - ndv)); // shadowed cup side
-        col += base * rim * 0.58 + pal(0.95) * pow(rim, 3.0) * 0.20 * glow;
-        col += base * 0.20 * smoothstep(0.70, 1.0, vUv.y) * glow;
+        base = mix(base, base * (0.80 + pal(0.45 + 0.35 * fract(vParams.y + aM)) * 1.3), 0.16 * aM);
+        col *= 0.94 + 0.10 * aB + 0.06 * aLv + 0.04 * aBt;
+        col += base * rim * 0.58 * (1.0 + 0.25 * aH) + pal(0.95) * pow(rim, 3.0) * 0.20 * glow * (1.0 + 0.35 * aH);
+        col += base * 0.20 * smoothstep(0.70, 1.0, vUv.y) * glow * (1.0 + 0.20 * aB);
         // Tip sparkle.
         vec2 tip = vec2(vUv.x - 0.5, vUv.y - 0.92);
         col += pal(0.98) * exp(-dot(tip, tip) * 160.0) * 0.32 * glow;

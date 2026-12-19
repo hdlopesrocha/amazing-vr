@@ -59,7 +59,7 @@ onMounted(() => {
           <p class="download__lead">
             One signed {{ release.apk.sizeLabel }} APK, hosted on GitHub Releases. No account, no ads, no
             network permission — just Vulkan, seventeen effects, every sensor in your phone, live
-            microphone or picked-music reactivity and a world-space 3D VR scene menu.
+            microphone or picked-music reactivity with bass/mid/high tuning across all effects, and a world-space 3D VR scene menu.
           </p>
 
           <div class="download__primary">

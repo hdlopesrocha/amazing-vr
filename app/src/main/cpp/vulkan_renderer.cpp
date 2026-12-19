@@ -92,8 +92,10 @@ struct alignas(16) Ubo {
     Vec4 menuUp;       // xyz = menu up axis, w = visible flag
     Vec4 menuNormal;   // xyz = panel normal pointing at the viewer, w = opacity
     Vec4 menuMisc;     // x = projection aspect, y = tan(fovY/2), z,w = unused
+    Vec4 audio;        // x = bass, y = mid, z = high, w = level (curved)
+    Vec4 audio2;       // x = audio beat, y = live audio active, z,w = unused
 };
-static_assert(sizeof(Ubo) == 512, "UBO layout must match shaders/common.glsl");
+static_assert(sizeof(Ubo) == 544, "UBO layout must match shaders/common.glsl");
 
 struct alignas(16) SharedState {
     int effect = 0;
@@ -1336,6 +1338,11 @@ struct VulkanRenderer::Impl {
         mi.params[0] = 0; mi.params[1] = phase; mi.params[2] = seed; mi.params[3] = 0;
     }
 
+    static float audioCurve(float v) {
+        v = clampf(v, 0.0f, 1.0f);
+        return clampf(std::pow(v, 0.65f) * 1.15f, 0.0f, 1.0f);
+    }
+
     void buildMeshes() {
         std::vector<MeshInstance> petals, crystals;
         petals.reserve(256); crystals.reserve(256);
@@ -1344,6 +1351,10 @@ struct VulkanRenderer::Impl {
         const int e = st.effect;
         const float aspect = static_cast<float>(extent.width) / static_cast<float>(std::max(1u, extent.height));
         const float spread = clampf(aspect / 1.78f, 0.75f, 1.15f);
+        const float aBass = audioCurve(st.audioBass);
+        const float aMid = audioCurve(st.audioMid);
+        const float aHigh = audioCurve(st.audioTreble);
+        const float aLevel = audioCurve(st.audioLevel);
 
         auto addPetal = [&](const Vec3& center, float az, float r0, float tilt, float cant, float twist,
                             float len, float wide, const Vec3& color, float glow, float phase, float seed) {
@@ -1365,44 +1376,48 @@ struct VulkanRenderer::Impl {
             // Outer rings lie flat and wide; inner rings stand up toward the viewer and occlude them.
             const float tilts[4] = {0.10f, 0.30f, 0.58f, 0.88f};
             const float cols[4] = {0.04f, 0.32f, 0.61f, 0.90f};
-            float rot = T * 0.07f;
+            float rot = T * (0.07f + 0.22f * aBass);
             for (int r = 0; r < 4; ++r) {
                 for (int k = 0; k < ns[r]; ++k) {
                     float fk = static_cast<float>(k);
                     float az = rot + fk * kTau / ns[r] + r * 0.35f + 0.04f * std::sin(T * 0.3f + r);
                     float unfold = 0.5f + 0.5f * std::sin(T * (0.55f + 0.1f * r) - r * 0.8f + fk * 0.15f);
-                    float len = lens[r] * (0.90f + 0.14f * unfold + 0.04f * beat);
-                    float tilt = tilts[r] + (0.07f + 0.03f * r) * std::sin(T * 0.8f + r * 1.4f + fk * 0.5f) + 0.06f * (1.0f - unfold);
-                    float cant = 0.12f * std::sin(T * 0.6f + az * 2.0f + r);
-                    float twist = 0.22f * std::sin(T * 0.5f + fk);
-                    float colIdx = cols[r] + 0.07f * std::sin(T * 0.25f + az * 2.0f);
-                    addPetal(C, az, r0s[r] * (1.0f + 0.04f * beat), tilt, cant, twist, len,
-                             1.0f + 0.08f * std::sin(T * 0.4f + r + fk), palColor(colIdx),
-                             0.80f + 0.22f * beat + 0.1f * unfold, hash11(fk * 7.1f + r * 3.3f), hash11(fk * 2.7f + r * 5.1f));
+                    float len = lens[r] * (0.90f + 0.14f * unfold + 0.04f * beat + 0.24f * aBass + 0.10f * aHigh);
+                    float tilt = tilts[r] + (0.07f + 0.03f * r) * std::sin(T * (0.8f + 0.4f * aMid) + r * 1.4f + fk * 0.5f)
+                               + 0.06f * (1.0f - unfold) + 0.12f * aMid * std::sin(T * 1.1f + fk * 0.7f + r);
+                    float cant = 0.12f * std::sin(T * 0.6f + az * 2.0f + r) + 0.10f * aMid;
+                    float twist = 0.22f * std::sin(T * (0.5f + 0.4f * aMid) + fk) + 0.20f * aMid;
+                    float colIdx = cols[r] + 0.07f * std::sin(T * 0.25f + az * 2.0f) + 0.16f * aMid;
+                    addPetal(C, az, r0s[r] * (1.0f + 0.04f * beat + 0.10f * aBass), tilt, cant, twist, len,
+                             1.0f + 0.08f * std::sin(T * 0.4f + r + fk) + 0.12f * aHigh, palColor(colIdx),
+                             0.80f + 0.22f * beat + 0.10f * unfold + 0.35f * aHigh, hash11(fk * 7.1f + r * 3.3f), hash11(fk * 2.7f + r * 5.1f));
                 }
             }
             for (int k = 0; k < 6; ++k) {
                 float a = T * 0.45f + k * kTau / 6.0f;
-                Vec3 p(C.x + std::cos(a) * 0.14f, C.y + std::sin(a) * 0.14f, C.z + 0.16f);
-                float s = 0.070f + 0.028f * beat;
-                addCrystal(p, T * 0.4f + k, a, T * 0.3f, s, s * (1.5f + 0.5f * beat), s, palColor(0.95f), 1.15f, hash11(k * 1.3f), hash11(k * 2.1f));
+                float cr = 0.14f * (1.0f + 0.35f * aBass + 0.15f * aMid);
+                Vec3 p(C.x + std::cos(a) * cr, C.y + std::sin(a) * cr, C.z + 0.16f);
+                float s = (0.070f + 0.028f * beat) * (1.0f + 0.45f * aHigh);
+                addCrystal(p, T * 0.4f + k, a, T * 0.3f, s, s * (1.5f + 0.5f * beat), s, palColor(0.95f + 0.05f * aMid),
+                           1.15f + 0.45f * aHigh, hash11(k * 1.3f), hash11(k * 2.1f));
             }
         } else if (e == 1) {
             // Helix Spirals: petals and crystals wrapped around a double helix.
             for (int i = 0; i < 52; ++i) {
                 float fi = static_cast<float>(i);
-                float a = fi * 0.44f + T * 0.55f;
-                float R = 0.94f + 0.16f * std::sin(fi * 0.37f + T * 0.3f);
-                float z = -3.25f + 1.45f * std::cos(fi * 0.23f + T * 0.22f);
+                float a = fi * 0.44f + T * (0.55f + 0.45f * aMid);
+                float R = (0.94f + 0.16f * std::sin(fi * 0.37f + T * 0.3f)) * (1.0f + 0.28f * aBass);
+                float z = -3.25f + 1.45f * (1.0f + 0.20f * aHigh) * std::cos(fi * 0.23f + T * 0.22f);
                 Vec3 p(std::cos(a) * R, std::sin(a) * R * 0.78f, z);
-                Vec3 col = palColor(fractf(fi * 0.093f + T * 0.025f));
+                Vec3 col = palColor(fractf(fi * 0.093f + T * 0.025f + 0.12f * aMid));
                 if (i % 3 == 0) {
-                    addPetal(p, a + 1.2f + 0.4f * std::sin(T * 0.5f + fi), 0.0f, 0.55f + 0.3f * std::sin(fi + T),
-                             0.25f * std::sin(T + fi), 0.35f * std::sin(fi * 1.3f + T * 0.4f),
-                             0.34f + 0.12f * hash11(fi + 1.0f), 1.0f, col, 1.0f + 0.2f * beat, hash11(fi * 1.7f), hash11(fi * 2.9f));
+                    addPetal(p, a + 1.2f + 0.4f * std::sin(T * 0.5f + fi), 0.0f, 0.55f + 0.3f * std::sin(fi + T) + 0.15f * aMid,
+                             0.25f * std::sin(T + fi), 0.35f * std::sin(fi * 1.3f + T * (0.4f + 0.4f * aMid)),
+                             (0.34f + 0.12f * hash11(fi + 1.0f)) * (1.0f + 0.35f * aHigh), 1.0f, col,
+                             1.0f + 0.2f * beat + 0.35f * aHigh, hash11(fi * 1.7f), hash11(fi * 2.9f));
                 } else {
-                    float s = 0.065f + 0.075f * hash11(fi * 3.1f + 0.5f);
-                    addCrystal(p, T * 0.5f + fi, a + fi, T * 0.3f + fi * 0.7f, s, s * (1.6f + 0.2f * beat), s, col, 1.15f,
+                    float s = (0.065f + 0.075f * hash11(fi * 3.1f + 0.5f)) * (1.0f + 0.35f * aHigh);
+                    addCrystal(p, T * 0.5f + fi, a + fi, T * 0.3f + fi * 0.7f, s, s * (1.6f + 0.2f * beat), s, col, 1.15f + 0.40f * aHigh,
                                hash11(fi * 4.1f), hash11(fi * 6.3f));
                 }
             }
@@ -1410,24 +1425,27 @@ struct VulkanRenderer::Impl {
             // Flowing ribbons: drifting petals and crystals released around the streams.
             for (int i = 0; i < 30; ++i) {
                 float fi = static_cast<float>(i);
-                float rad = 0.62f + 1.15f * hash11(fi * 1.7f + 2.0f);
-                float ang = hash11(fi * 2.3f + 1.0f) * kTau + T * (0.10f + 0.08f * hash11(fi * 3.1f));
-                float z = -2.4f - 2.2f * hash11(fi * 5.7f + 0.5f);
-                float y = std::sin(ang) * rad * 0.72f + 0.24f * std::sin(T * 0.6f + fi * 1.7f);
+                float rad = (0.62f + 1.15f * hash11(fi * 1.7f + 2.0f)) * (1.0f + 0.22f * aBass);
+                float ang = hash11(fi * 2.3f + 1.0f) * kTau + T * (0.10f + 0.08f * hash11(fi * 3.1f) + 0.28f * aMid);
+                float z = -2.4f - 2.2f * hash11(fi * 5.7f + 0.5f) * (1.0f + 0.16f * aHigh);
+                float y = std::sin(ang) * rad * 0.72f + 0.24f * (1.0f + 0.35f * aBass) * std::sin(T * (0.6f + 0.4f * aMid) + fi * 1.7f);
                 Vec3 p(std::cos(ang) * rad * 1.12f * spread, y, z);
                 addPetal(p, ang + 1.6f + T * 0.2f + 0.4f * std::sin(T * 0.4f + fi), 0.0f,
-                         0.45f + 0.55f * hash11(fi * 4.3f + 0.2f) + 0.15f * std::sin(T + fi),
-                         0.22f * std::sin(T * 0.7f + fi), 0.5f * std::sin(T * 0.5f + fi * 2.0f),
-                         0.22f + 0.20f * hash11(fi * 6.1f + 0.9f), 1.0f, palColor(fractf(fi * 0.137f + 0.2f)),
-                         0.9f + 0.2f * beat, hash11(fi * 1.3f), hash11(fi * 2.3f));
+                         0.45f + 0.55f * hash11(fi * 4.3f + 0.2f) + 0.15f * std::sin(T + fi) + 0.15f * aMid,
+                         0.22f * std::sin(T * 0.7f + fi), 0.5f * std::sin(T * (0.5f + 0.4f * aMid) + fi * 2.0f),
+                         (0.22f + 0.20f * hash11(fi * 6.1f + 0.9f)) * (1.0f + 0.35f * aHigh), 1.0f,
+                         palColor(fractf(fi * 0.137f + 0.2f + 0.12f * aMid)),
+                         0.9f + 0.2f * beat + 0.35f * aHigh, hash11(fi * 1.3f), hash11(fi * 2.3f));
             }
             for (int i = 0; i < 20; ++i) {
                 float fi = static_cast<float>(i) + 0.5f;
-                float rad = 0.7f + 1.2f * hash11(fi * 2.9f + 4.0f);
-                float ang = hash11(fi * 1.9f + 6.0f) * kTau - T * (0.08f + 0.07f * hash11(fi * 3.7f));
-                Vec3 p(std::cos(ang) * rad * 1.15f * spread, std::sin(ang) * rad * 0.68f, -2.2f - 2.6f * hash11(fi * 4.9f + 1.1f));
-                float s = 0.05f + 0.06f * hash11(fi * 5.3f);
-                addCrystal(p, T * 0.4f + fi, ang, T * 0.5f + fi, s, s * 1.8f, s, palColor(fractf(fi * 0.17f + 0.1f)), 1.1f,
+                float rad = (0.7f + 1.2f * hash11(fi * 2.9f + 4.0f)) * (1.0f + 0.22f * aBass);
+                float ang = hash11(fi * 1.9f + 6.0f) * kTau - T * (0.08f + 0.07f * hash11(fi * 3.7f) + 0.26f * aMid);
+                Vec3 p(std::cos(ang) * rad * 1.15f * spread, std::sin(ang) * rad * 0.68f,
+                       -2.2f - 2.6f * hash11(fi * 4.9f + 1.1f) * (1.0f + 0.16f * aHigh));
+                float s = (0.05f + 0.06f * hash11(fi * 5.3f)) * (1.0f + 0.35f * aHigh);
+                addCrystal(p, T * 0.4f + fi, ang, T * 0.5f + fi, s, s * 1.8f, s,
+                           palColor(fractf(fi * 0.17f + 0.1f + 0.12f * aMid)), 1.1f + 0.4f * aHigh,
                            hash11(fi * 7.1f), hash11(fi * 8.3f));
             }
         } else if (e == 3) {
@@ -1435,17 +1453,20 @@ struct VulkanRenderer::Impl {
             for (int i = 0; i < 44; ++i) {
                 float fi = static_cast<float>(i);
                 float side = (i % 2 == 0) ? 1.0f : -1.0f;
-                float r = 0.18f + 0.85f * hash11(fi * 2.1f + 0.3f);
-                float th = fi * 1.3f + T * (0.5f + 0.6f / (0.4f + r)) * side;
-                Vec3 p(side * 0.88f + std::cos(th) * r, 0.04f * std::sin(T * 0.4f + side) + std::sin(th) * r * 0.82f,
-                       -3.45f + (hash11(fi * 3.7f) - 0.5f) * 1.7f);
-                Vec3 col = palColor(fractf(fi * 0.173f + 0.1f + side * 0.12f + T * 0.02f));
+                float r = (0.18f + 0.85f * hash11(fi * 2.1f + 0.3f)) * (1.0f + 0.20f * aBass);
+                float th = fi * 1.3f + T * (0.5f + 0.6f / (0.4f + r) + 0.50f * aMid) * side;
+                Vec3 p(side * 0.88f * (1.0f + 0.12f * aBass) + std::cos(th) * r,
+                       0.04f * std::sin(T * 0.4f + side) + std::sin(th) * r * 0.82f + 0.06f * aMid * std::sin(T * 0.9f + fi),
+                       -3.45f + (hash11(fi * 3.7f) - 0.5f) * 1.7f * (1.0f + 0.45f * aHigh));
+                Vec3 col = palColor(fractf(fi * 0.173f + 0.1f + side * 0.12f + T * 0.02f + 0.12f * aMid));
                 if (i % 4 == 0) {
-                    addPetal(p, th + 1.5f, 0.0f, 0.6f + 0.4f * std::sin(fi + T), 0.3f * std::sin(T + fi), 0.4f * std::sin(fi * 2.0f + T * 0.5f),
-                             0.28f + 0.16f * hash11(fi * 4.1f), 1.0f, col, 1.0f, hash11(fi * 1.1f), hash11(fi * 2.2f));
+                    addPetal(p, th + 1.5f, 0.0f, 0.6f + 0.4f * std::sin(fi + T) + 0.15f * aMid,
+                             0.3f * std::sin(T + fi), 0.4f * std::sin(fi * 2.0f + T * (0.5f + 0.4f * aMid)),
+                             (0.28f + 0.16f * hash11(fi * 4.1f)) * (1.0f + 0.35f * aHigh), 1.0f, col,
+                             1.0f + 0.45f * aHigh, hash11(fi * 1.1f), hash11(fi * 2.2f));
                 } else {
-                    float s = 0.055f + 0.075f * hash11(fi * 4.7f);
-                    addCrystal(p, T * 0.6f + fi, th, T * 0.4f + fi * 0.6f, s, s * (1.7f + 0.3f * beat), s, col, 1.2f,
+                    float s = (0.055f + 0.075f * hash11(fi * 4.7f)) * (1.0f + 0.35f * aHigh);
+                    addCrystal(p, T * 0.6f + fi, th, T * 0.4f + fi * 0.6f, s, s * (1.7f + 0.3f * beat), s, col, 1.2f + 0.45f * aHigh,
                                hash11(fi * 5.1f), hash11(fi * 6.7f));
                 }
             }
@@ -1453,20 +1474,22 @@ struct VulkanRenderer::Impl {
             // Particle Fields: near and mid-field elemental petals and crystals.
             for (int i = 0; i < 44; ++i) {
                 float fi = static_cast<float>(i);
-                float x = (hash11(fi * 1.31f + 0.4f) - 0.5f) * 4.8f * spread;
-                float y = (hash11(fi * 2.17f + 1.4f) - 0.5f) * 2.5f + 0.10f * std::sin(T * 0.45f + fi * 1.9f);
-                float z = -1.8f - 3.4f * hash11(fi * 3.53f + 2.4f);
+                float x = (hash11(fi * 1.31f + 0.4f) - 0.5f) * 4.8f * spread + 0.16f * aMid * std::sin(T * 0.7f + fi * 1.3f);
+                float y = (hash11(fi * 2.17f + 1.4f) - 0.5f) * 2.5f + 0.10f * (1.0f + 0.45f * aBass) * std::sin(T * (0.45f + 0.4f * aMid) + fi * 1.9f);
+                float z = -1.8f - 3.4f * hash11(fi * 3.53f + 2.4f) * (1.0f + 0.15f * aHigh);
                 Vec3 p(x, y, z);
-                float len = 0.16f + 0.22f * hash11(fi * 4.71f + 3.1f);
-                Vec3 col = palColor(fractf(fi * 0.181f + 0.08f + T * 0.015f));
+                float len = (0.16f + 0.22f * hash11(fi * 4.71f + 3.1f)) * (1.0f + 0.35f * aHigh);
+                Vec3 col = palColor(fractf(fi * 0.181f + 0.08f + T * 0.015f + 0.12f * aMid));
                 if (i % 2 == 0) {
-                    addPetal(p, T * (0.12f + 0.1f * hash11(fi * 5.1f)) + fi * 1.7f, 0.0f,
-                             0.5f + 0.5f * std::sin(T * 0.5f + fi * 1.3f), 0.3f * std::sin(T * 0.4f + fi), 0.4f * std::sin(T * 0.35f + fi * 2.0f),
-                             len, 1.0f, col, 0.85f + 0.25f * std::sin(T * 1.2f + fi), hash11(fi * 6.1f), hash11(fi * 7.3f));
+                    addPetal(p, T * (0.12f + 0.1f * hash11(fi * 5.1f) + 0.18f * aBass) + fi * 1.7f, 0.0f,
+                             0.5f + 0.5f * std::sin(T * 0.5f + fi * 1.3f) + 0.2f * aMid, 0.3f * std::sin(T * 0.4f + fi),
+                             0.4f * std::sin(T * (0.35f + 0.35f * aMid) + fi * 2.0f),
+                             len, 1.0f, col, 0.85f + 0.25f * std::sin(T * 1.2f + fi) + 0.35f * aHigh,
+                             hash11(fi * 6.1f), hash11(fi * 7.3f));
                 } else {
-                    float s = 0.045f + 0.07f * hash11(fi * 4.1f + 0.8f);
-                    addCrystal(p, T * 0.3f + fi, T * 0.2f + fi * 1.1f, T * 0.25f + fi, s, s * (1.6f + 0.4f * hash11(fi)), s, col, 1.1f,
-                               hash11(fi * 8.1f), hash11(fi * 9.3f));
+                    float s = (0.045f + 0.07f * hash11(fi * 4.1f + 0.8f)) * (1.0f + 0.35f * aHigh);
+                    addCrystal(p, T * 0.3f + fi, T * 0.2f + fi * 1.1f, T * 0.25f + fi, s, s * (1.6f + 0.4f * hash11(fi)), s, col,
+                               1.1f + 0.35f * aHigh, hash11(fi * 8.1f), hash11(fi * 9.3f));
                 }
             }
         } else if (e == 6) {
@@ -1475,30 +1498,31 @@ struct VulkanRenderer::Impl {
             // Outer flat ring coloured by the four energy buffers.
             for (int k = 0; k < 12; ++k) {
                 float fi = static_cast<float>(k);
-                float az = fi * kTau / 12.0f + T * 0.10f + 0.12f * std::sin(T * 0.4f + fi);
-                float len = 1.16f * (0.90f + 0.10f * st.energies[k % 4] + 0.10f * beat);
-                float tilt = 0.14f + 0.12f * std::sin(T * 0.9f + fi * 1.3f);
-                float colIdx = 0.10f + 0.25f * static_cast<float>(k % 4) + 0.05f * std::sin(T * 0.5f + fi);
-                addPetal(C, az, 0.24f, tilt, 0.14f * std::sin(T * 0.6f + fi), 0.20f * std::sin(T * 0.5f + fi),
-                         len, 1.0f, palColor(colIdx), 0.85f + 0.30f * beat + 0.2f * st.energies[k % 4],
+                float az = fi * kTau / 12.0f + T * (0.10f + 0.18f * aMid) + 0.12f * std::sin(T * (0.4f + 0.4f * aMid) + fi) + 0.12f * aBass * std::sin(fi);
+                float len = 1.16f * (0.90f + 0.10f * st.energies[k % 4] + 0.10f * beat) * (1.0f + 0.25f * aBass);
+                float tilt = 0.14f + 0.12f * std::sin(T * 0.9f + fi * 1.3f) + 0.15f * aMid * std::sin(T * 1.2f + fi);
+                float colIdx = 0.10f + 0.25f * static_cast<float>(k % 4) + 0.05f * std::sin(T * 0.5f + fi) + 0.10f * aMid;
+                addPetal(C, az, 0.24f, tilt, 0.14f * std::sin(T * 0.6f + fi), 0.20f * std::sin(T * (0.5f + 0.5f * aMid) + fi),
+                         len, 1.0f, palColor(colIdx), 0.85f + 0.30f * beat + 0.2f * st.energies[k % 4] + 0.35f * aHigh,
                          hash11(fi * 2.3f + 0.7f), hash11(fi * 3.9f + 0.1f));
             }
             // Inner upright ring in warm palette highlights.
             for (int k = 0; k < 8; ++k) {
                 float fi = static_cast<float>(k);
-                float az = fi * kTau / 8.0f - T * 0.08f + 0.2f;
-                float len = 0.70f * (0.9f + 0.12f * st.energies[(k + 2) % 4] + 0.10f * beat);
-                float tilt = 0.74f + 0.20f * std::sin(T * 0.8f + fi * 1.1f);
-                addPetal(C, az, 0.08f, tilt, 0.15f * std::sin(T * 0.7f + fi), 0.22f * std::sin(T * 0.5f + fi * 2.0f),
-                         len, 1.0f, palColor(0.74f + 0.16f * static_cast<float>(k % 2)), 0.95f + 0.35f * beat,
-                         hash11(fi * 4.3f + 1.7f), hash11(fi * 5.1f + 2.3f));
+                float az = fi * kTau / 8.0f - T * (0.08f + 0.16f * aMid) + 0.2f + 0.10f * aHigh * std::sin(fi * 1.7f);
+                float len = 0.70f * (0.9f + 0.12f * st.energies[(k + 2) % 4] + 0.10f * beat) * (1.0f + 0.24f * aMid);
+                float tilt = 0.74f + 0.20f * std::sin(T * 0.8f + fi * 1.1f) + 0.14f * aHigh;
+                addPetal(C, az, 0.08f, tilt, 0.15f * std::sin(T * 0.7f + fi), 0.22f * std::sin(T * (0.5f + 0.5f * aMid) + fi * 2.0f),
+                         len, 1.0f, palColor(0.74f + 0.16f * static_cast<float>(k % 2) + 0.10f * aHigh),
+                         0.95f + 0.35f * beat + 0.35f * aHigh, hash11(fi * 4.3f + 1.7f), hash11(fi * 5.1f + 2.3f));
             }
             for (int k = 0; k < 24; ++k) {
                 float fi = static_cast<float>(k);
-                float a = fi * kTau / 24.0f * 1.6f + T * 0.18f;
+                float a = fi * kTau / 24.0f * 1.6f + T * (0.18f + 0.22f * aMid);
                 float rad = (k < 14) ? (1.02f + 0.10f * beat + 0.06f * std::sin(T * 0.7f + fi)) : (0.34f + 0.04f * std::sin(T + fi * 2.0f));
+                rad *= 1.0f + 0.22f * aBass + 0.10f * aHigh;
                 Vec3 p(std::cos(a) * rad, std::sin(a) * rad * 0.92f, -3.2f + 0.25f * std::sin(a * 2.0f + T * 0.6f));
-                float s = (k < 14 ? 0.075f + 0.075f * beat + 0.045f * st.energies[k % 4] : 0.045f + 0.03f * beat);
+                float s = (k < 14 ? 0.075f + 0.075f * beat + 0.045f * st.energies[k % 4] : 0.045f + 0.03f * beat) * (1.0f + 0.35f * aHigh);
                 addCrystal(p, T * 0.5f + fi, a, T * 0.4f + fi, s, s * (1.7f + 0.4f * beat), s,
                            palColor(0.10f + 0.25f * static_cast<float>(k % 4)), 1.25f + 0.25f * beat,
                            hash11(fi * 5.3f + 1.2f), hash11(fi * 7.7f + 4.4f));
@@ -1513,37 +1537,43 @@ struct VulkanRenderer::Impl {
             for (int r = 0; r < 5; ++r) {
                 for (int k = 0; k < ns[r]; ++k) {
                     float fk = static_cast<float>(k);
-                    float az = fk * kTau / ns[r] + r * 0.32f + 0.08f * std::sin(T * 0.25f + r * 1.1f);
-                    float len = lens[r] * (1.0f + 0.015f * std::sin(T * 0.8f + r + fk * 0.2f));
-                    float tilt = tilts[r] + 0.05f * std::sin(T * 0.7f + fk * 0.4f + r) + 0.04f * (beat - 0.5f);
+                    float az = fk * kTau / ns[r] + r * 0.32f + 0.08f * std::sin(T * (0.25f + 0.40f * aMid) + r * 1.1f + 0.5f * aMid);
+                    float len = lens[r] * (1.0f + 0.015f * std::sin(T * 0.8f + r + fk * 0.2f)) * (1.0f + 0.18f * aBass + 0.08f * aHigh);
+                    float tilt = tilts[r] + 0.05f * std::sin(T * 0.7f + fk * 0.4f + r) + 0.04f * (beat - 0.5f)
+                               + 0.16f * aMid * std::sin(T * 0.9f + fk * 0.6f + r);
                     float cant = 0.06f * std::sin(T * 0.5f + fk + r);
-                    float twist = 0.12f * std::sin(T * 0.4f + fk * 2.0f + r);
+                    float twist = 0.12f * std::sin(T * (0.4f + 0.4f * aMid) + fk * 2.0f + r) + 0.12f * aMid;
                     addPetal(C, az, r0s[r], tilt, cant, twist, len, 1.0f + 0.04f * std::sin(fk * 1.3f + r),
-                             palColor(0.62f), 1.0f + 0.22f * beat + 0.06f * std::sin(T * 1.3f + fk + r),
+                             palColor(clampf(0.62f + 0.12f * aMid + 0.08f * aHigh, 0.0f, 1.0f)),
+                             1.0f + 0.22f * beat + 0.06f * std::sin(T * 1.3f + fk + r) + 0.35f * aHigh,
                              hash11(fk * 3.3f + r * 9.1f + 0.4f), hash11(fk * 1.9f + r * 4.7f + 0.2f));
                 }
             }
-            addCrystal(Vec3(C.x, C.y, C.z + 0.18f), T * 0.3f, 0.5f, T * 0.25f, 0.09f, 0.16f + 0.05f * beat, 0.09f,
-                       palColor(0.95f), 1.3f, 0.4f, 0.8f);
+            float cs = 1.0f + 0.35f * aHigh + 0.15f * aBass;
+            addCrystal(Vec3(C.x, C.y, C.z + 0.18f), T * 0.3f, 0.5f, T * 0.25f, 0.09f * cs, (0.16f + 0.05f * beat) * cs, 0.09f * cs,
+                       palColor(0.95f), 1.3f + 0.4f * aHigh, 0.4f, 0.8f);
         } else if (e == 16) {
             // Aurora Mycelium: drifting luminous petals around the canopy.
             for (int i = 0; i < 18; ++i) {
                 float fi = static_cast<float>(i);
-                float a = fi * kTau / 18.0f + T * 0.06f + 0.2f * std::sin(T * 0.3f + fi * 1.7f);
-                float rad = 0.82f + 0.42f * hash11(fi * 2.1f + 0.5f);
-                Vec3 p(std::cos(a) * rad * 1.15f * spread, 0.02f + std::sin(a) * rad * 0.62f + 0.08f * std::sin(T * 0.5f + fi), -3.0f - 1.0f * hash11(fi * 3.3f));
-                addPetal(p, a + 1.6f + 0.4f * std::sin(T * 0.4f + fi), 0.0f, 0.55f + 0.3f * std::sin(T * 0.4f + fi),
-                         0.2f * std::sin(T * 0.5f + fi), 0.3f * std::sin(T * 0.3f + fi * 2.0f),
-                         0.20f + 0.17f * hash11(fi * 4.9f + 0.3f), 1.0f, palColor(fractf(0.62f + 0.25f * hash11(fi * 1.3f))),
-                         1.05f + 0.25f * beat, hash11(fi * 5.1f), hash11(fi * 6.7f));
+                float a = fi * kTau / 18.0f + T * (0.06f + 0.15f * aMid) + 0.2f * std::sin(T * 0.3f + fi * 1.7f);
+                float rad = (0.82f + 0.42f * hash11(fi * 2.1f + 0.5f)) * (1.0f + 0.20f * aBass);
+                Vec3 p(std::cos(a) * rad * 1.15f * spread, 0.02f + std::sin(a) * rad * 0.62f + 0.08f * std::sin(T * 0.5f + fi),
+                       -3.0f - 1.0f * hash11(fi * 3.3f) * (1.0f + 0.14f * aHigh));
+                addPetal(p, a + 1.6f + 0.4f * std::sin(T * 0.4f + fi), 0.0f, 0.55f + 0.3f * std::sin(T * 0.4f + fi) + 0.15f * aMid,
+                         0.2f * std::sin(T * 0.5f + fi), 0.3f * std::sin(T * (0.3f + 0.4f * aMid) + fi * 2.0f),
+                         (0.20f + 0.17f * hash11(fi * 4.9f + 0.3f)) * (1.0f + 0.35f * aHigh), 1.0f,
+                         palColor(fractf(0.62f + 0.25f * hash11(fi * 1.3f) + 0.12f * aMid)),
+                         1.05f + 0.25f * beat + 0.35f * aHigh, hash11(fi * 5.1f), hash11(fi * 6.7f));
             }
             for (int i = 0; i < 10; ++i) {
                 float fi = static_cast<float>(i);
                 float a = fi * kTau / 10.0f - T * 0.08f;
-                Vec3 p(std::cos(a) * 1.05f * spread, -0.14f + 0.18f * std::sin(a * 2.0f + T * 0.4f), -2.7f - 0.7f * hash11(fi * 2.7f));
-                float s = 0.045f + 0.04f * hash11(fi * 3.1f);
-                addCrystal(p, T * 0.4f + fi, a, T * 0.3f + fi, s, s * (1.6f + 0.4f * beat), s, palColor(0.85f), 1.2f,
-                           hash11(fi * 7.3f), hash11(fi * 8.1f));
+                Vec3 p(std::cos(a) * 1.05f * spread * (1.0f + 0.18f * aBass), -0.14f + 0.18f * std::sin(a * 2.0f + T * 0.4f),
+                       -2.7f - 0.7f * hash11(fi * 2.7f) * (1.0f + 0.16f * aHigh));
+                float s = (0.045f + 0.04f * hash11(fi * 3.1f)) * (1.0f + 0.35f * aHigh);
+                addCrystal(p, T * 0.4f + fi, a, T * 0.3f + fi, s, s * (1.6f + 0.4f * beat), s, palColor(0.85f + 0.08f * aMid),
+                           1.2f + 0.4f * aHigh, hash11(fi * 7.3f), hash11(fi * 8.1f));
             }
         }
 
@@ -1563,6 +1593,10 @@ struct VulkanRenderer::Impl {
 
     void buildRibbons() {
         const float T = st.simT;
+        const float aBass = audioCurve(st.audioBass);
+        const float aMid = audioCurve(st.audioMid);
+        const float aHigh = audioCurve(st.audioTreble);
+        const float aLevel = audioCurve(st.audioLevel);
         size_t cursor = 0;
         auto appendLayer = [&](int layer, auto centerFn, auto sideFn, float width, float uRepeat, float scroll, int segs) {
             ribbonVertOffsets[layer] = static_cast<uint32_t>(cursor);
@@ -1576,9 +1610,10 @@ struct VulkanRenderer::Impl {
                 Vec3 tan = normalize(c1 - c0);
                 Vec3 side = normalize(sideFn(s, c, tan));
                 float w = width * (0.74f + 0.26f * std::sin(kPi * clampf(s * 1.08f, 0.0f, 1.0f)) + 0.12f * std::sin(s * 16.0f + T * 1.1f + layer * 1.7f));
+                w *= 1.0f + 0.30f * aBass + 0.14f * aHigh + 0.08f * aMid * std::sin(s * 12.0f + T * 2.0f + layer);
                 w = std::max(0.02f, w);
                 Vec3 a = c - side * (w * 0.5f), b = c + side * (w * 0.5f);
-                float u = s * uRepeat + scroll * T + layer * 0.37f;
+                float u = s * uRepeat + scroll * T + layer * 0.37f + 0.22f * aLevel + 0.10f * aHigh * std::sin(s * 8.0f + T);
                 L[i].pos[0] = a.x; L[i].pos[1] = a.y; L[i].pos[2] = a.z; L[i].uv[0] = u; L[i].uv[1] = 0.0f;
                 R[i].pos[0] = b.x; R[i].pos[1] = b.y; R[i].pos[2] = b.z; R[i].uv[0] = u + 0.12f; R[i].uv[1] = 1.0f;
             }
@@ -1593,29 +1628,31 @@ struct VulkanRenderer::Impl {
         };
         // Layer 0: conical helix band around the view axis.
         appendLayer(0, [&](float s) {
-            float a = s * kTau * 2.0f + T * 0.42f;
-            float R = 1.22f + 0.16f * std::sin(s * 10.0f + T * 0.5f);
-            return Vec3(std::cos(a) * R, std::sin(a) * R * 0.72f + 0.08f * std::sin(a * 2.0f + T * 0.3f), -3.55f + 3.6f * (s - 0.5f));
+            float a = s * kTau * 2.0f + T * (0.42f + 0.45f * aMid);
+            float R = (1.22f + 0.16f * std::sin(s * 10.0f + T * 0.5f)) * (1.0f + 0.24f * aBass);
+            return Vec3(std::cos(a) * R, std::sin(a) * R * 0.72f + 0.08f * std::sin(a * 2.0f + T * 0.3f),
+                        -3.55f + 3.6f * (1.0f + 0.15f * aHigh) * (s - 0.5f));
         }, [&](float s, const Vec3& c, const Vec3& tan) {
-            float a = s * kTau * 2.0f + T * 0.42f;
+            float a = s * kTau * 2.0f + T * (0.42f + 0.45f * aMid);
             Vec3 radial(std::cos(a), std::sin(a) * 0.9f, 0.0f);
             return cross(tan, radial);
         }, 0.34f, 2.5f, 0.15f, 144);
         // Layer 1: flowing S-curve banner across the stage.
         appendLayer(1, [&](float s) {
-            float x = -3.2f + 6.4f * s;
-            float y = 0.62f * std::sin(s * 5.2f + T * 0.48f) + 0.22f * std::sin(s * 11.0f - T * 0.65f);
-            float z = -3.25f + 0.85f * std::sin(s * 6.1f + T * 0.33f);
+            float x = -3.2f * (1.0f + 0.10f * aBass) + 6.4f * (1.0f + 0.10f * aBass) * s;
+            float y = 0.62f * (1.0f + 0.35f * aMid) * std::sin(s * 5.2f + T * (0.48f + 0.35f * aMid))
+                    + 0.22f * (1.0f + 0.35f * aHigh) * std::sin(s * 11.0f - T * (0.65f + 0.45f * aMid));
+            float z = -3.25f + 0.85f * (1.0f + 0.25f * aHigh) * std::sin(s * 6.1f + T * 0.33f);
             return Vec3(x, y, z);
         }, [&](float s, const Vec3& c, const Vec3& tan) {
             return cross(tan, normalize(Vec3(0.0f, 0.0f, 0.0f) - c));
         }, 0.34f, 3.2f, -0.22f, 144);
         // Layer 2: weaving Lissajous tendril.
         appendLayer(2, [&](float s) {
-            float a = s * kTau * 1.25f + T * 0.24f;
-            float x = 1.45f * std::sin(a * 1.3f + 0.4f);
-            float y = 0.72f * std::sin(a * 2.0f + 0.8f) + 0.15f * std::sin(a * 0.7f);
-            float z = -3.15f + 0.85f * std::sin(a + 0.5f);
+            float a = s * kTau * 1.25f + T * (0.24f + 0.35f * aMid);
+            float x = 1.45f * (1.0f + 0.22f * aBass) * std::sin(a * 1.3f + 0.4f);
+            float y = 0.72f * (1.0f + 0.30f * aMid) * std::sin(a * 2.0f + 0.8f) + 0.15f * std::sin(a * 0.7f);
+            float z = -3.15f + 0.85f * (1.0f + 0.28f * aHigh) * std::sin(a + 0.5f);
             return Vec3(x, y, z);
         }, [&](float s, const Vec3& c, const Vec3& tan) {
             return cross(tan, normalize(Vec3(0.0f, 0.0f, 0.0f) - c));
@@ -1639,14 +1676,17 @@ struct VulkanRenderer::Impl {
         lineVertCount = 0; blossomVertOffset = 0; blossomVertCount = 0;
         if (st.effect != 10 && st.effect != 16) return;
         const float T = st.simT;
+        const float aBass = audioCurve(st.audioBass);
+        const float aMid = audioCurve(st.audioMid);
+        const float aHigh = audioCurve(st.audioTreble);
         float grow = 1.0f, env = 1.0f;
         if (st.effect == 10) {
             float lt = std::fmod(T + 1.5f, 26.0f);
-            grow = clampf(lt / 15.0f, 0.0f, 1.0f);
+            grow = clampf(lt / 15.0f + 0.12f * aBass, 0.0f, 1.0f);
             env = smoothstepf(0.0f, 0.45f, lt) * (1.0f - smoothstepf(24.6f, 25.8f, lt));
         } else {
             float lt = std::fmod(T + 4.0f, 30.0f);
-            grow = 0.86f + 0.14f * clampf(lt / 11.0f, 0.0f, 1.0f);
+            grow = clampf(0.86f + 0.14f * clampf(lt / 11.0f, 0.0f, 1.0f) + 0.08f * aBass, 0.0f, 1.0f);
             env = 1.0f;
         }
         const float birthLim = grow * (tree.maxBirth + 0.8f);
@@ -1666,22 +1706,25 @@ struct VulkanRenderer::Impl {
             if (seg.birth > birthLim) continue;
             if (lineVertCount + 6 > static_cast<uint32_t>(kMaxLineVerts)) break;
             float birthFrac = seg.birth / std::max(1.0f, tree.maxBirth);
-            float sway = 0.020f * std::sin(T * 0.7f + seg.birth * 0.45f + seg.a.y * 5.0f) * smoothstepf(0.05f, 0.55f, birthFrac);
+            float sway = (0.020f + 0.038f * aMid) * std::sin(T * (0.7f + 0.6f * aMid) + seg.birth * 0.45f + seg.a.y * 5.0f + 2.0f * aBass)
+                       * smoothstepf(0.05f, 0.55f, birthFrac);
             Vec3 a(seg.a.x * viewH, seg.a.y * viewH, zPlane);
             Vec3 b(seg.b.x * viewH + sway, seg.b.y * viewH + sway * 0.4f, zPlane);
             Vec3 dir = normalize(Vec3(b.x - a.x, b.y - a.y, 0.0f));
             Vec3 perp(-dir.y, dir.x, 0.0f);
             float hw = (0.0016f + seg.width * 0.62f) * viewH + 0.004f;
+            hw *= 1.0f + 0.28f * aBass + 0.14f * aHigh;
             // Branch tip taper gives a calligraphic, luminous root silhouette.
             Vec3 a0 = a - perp * hw, a1 = a + perp * hw;
             Vec3 b0 = b - perp * hw * 0.62f, b1 = b + perp * hw * 0.62f;
             float tcol = clampf(birthFrac, 0.0f, 1.0f);
             float heightMix = smoothstepf(-0.42f, 0.28f, seg.b.y);
-            Vec3 base = (st.effect == 16) ? palColor(clampf(0.10f + 0.78f * tcol + 0.12f * heightMix, 0.0f, 1.0f))
-                                           : palColor(clampf(0.08f + 0.62f * tcol + 0.25f * heightMix, 0.0f, 1.0f));
-            if (st.effect == 16) base = base * 0.82f + Vec3(1.0f, 0.72f, 0.28f) * 0.24f;
-            float pulse = 0.82f + 0.18f * std::sin(T * 2.2f + seg.birth * 1.3f + seg.b.y * 9.0f);
-            float alpha = (0.50f + 0.48f * tcol + 0.14f * heightMix) * env * pulse * (st.effect == 16 ? 0.80f : 0.95f);
+            Vec3 base = (st.effect == 16) ? palColor(clampf(0.10f + 0.78f * tcol + 0.12f * heightMix + 0.12f * aMid, 0.0f, 1.0f))
+                                           : palColor(clampf(0.08f + 0.62f * tcol + 0.25f * heightMix + 0.12f * aMid, 0.0f, 1.0f));
+            if (st.effect == 16) base = base * 0.82f + Vec3(1.0f, 0.72f, 0.28f) * (0.24f + 0.16f * aHigh);
+            float pulse = 0.82f + 0.18f * std::sin(T * (2.2f + 2.0f * aHigh) + seg.birth * 1.3f + seg.b.y * 9.0f);
+            float alpha = (0.50f + 0.48f * tcol + 0.14f * heightMix) * env * pulse * (st.effect == 16 ? 0.80f : 0.95f)
+                        * (0.88f + 0.26f * aHigh + 0.12f * aBass);
             Vec4 col(base.x * 1.25f, base.y * 1.25f, base.z * 1.25f, alpha);
             addLineVert(a0, col, Vec2(-1.0f, 0.0f)); addLineVert(a1, col, Vec2(1.0f, 0.0f)); addLineVert(b0, col, Vec2(-1.0f, 1.0f));
             addLineVert(a1, col, Vec2(1.0f, 0.0f)); addLineVert(b1, col, Vec2(1.0f, 1.0f)); addLineVert(b0, col, Vec2(-1.0f, 1.0f));
@@ -1690,11 +1733,13 @@ struct VulkanRenderer::Impl {
         for (const auto& bl : tree.blossoms) {
             if (bl.birth > birthLim + 3.0f) continue;
             if (lineVertCount + 6 > static_cast<uint32_t>(kMaxLineVerts)) break;
-            float size = bl.size * viewH * (1.15f + 0.22f * std::sin(T * 1.8f + bl.hue * 20.0f));
+            float size = bl.size * viewH * (1.15f + 0.22f * std::sin(T * (1.8f + 2.0f * aHigh) + bl.hue * 20.0f))
+                       * (1.0f + 0.60f * aHigh + 0.18f * aBass);
             Vec3 c(bl.p.x * viewH, bl.p.y * viewH, zPlane + 0.01f);
-            Vec3 colr = palCycColor(bl.hue + 0.04f * T * 0.3f);
-            if (st.effect == 16) colr = colr * 0.80f + Vec3(1.0f, 0.78f, 0.36f) * 0.26f;
-            float alpha = (0.58f + 0.34f * bl.sparkle) * env * (0.8f + 0.2f * std::sin(T * 2.4f + bl.hue * 30.0f)) * (st.effect == 16 ? 0.78f : 0.95f);
+            Vec3 colr = palCycColor(bl.hue + 0.04f * T * 0.3f + 0.10f * aMid);
+            if (st.effect == 16) colr = colr * 0.80f + Vec3(1.0f, 0.78f, 0.36f) * (0.26f + 0.16f * aHigh);
+            float alpha = (0.58f + 0.34f * bl.sparkle) * env * (0.8f + 0.2f * std::sin(T * 2.4f + bl.hue * 30.0f)) * (st.effect == 16 ? 0.78f : 0.95f)
+                        * (0.86f + 0.28f * aHigh + 0.12f * aBass);
             Vec4 col(colr.x * 1.5f, colr.y * 1.5f, colr.z * 1.5f, alpha);
             Vec3 p0(c.x - size, c.y - size, c.z), p1(c.x + size, c.y - size, c.z), p2(c.x - size, c.y + size, c.z), p3(c.x + size, c.y + size, c.z);
             addLineVert(p0, col, Vec2(-1, -1)); addLineVert(p1, col, Vec2(1, -1)); addLineVert(p2, col, Vec2(-1, 1));
@@ -1710,11 +1755,15 @@ struct VulkanRenderer::Impl {
         splatWorld.clear();
         const float T = st.simT;
         const float beat = st.beatPulse;
+        const float aBass = audioCurve(st.audioBass);
+        const float aMid = audioCurve(st.audioMid);
+        const float aHigh = audioCurve(st.audioTreble);
+        const float aLevel = audioCurve(st.audioLevel);
         Vec3 center(0.0f, 0.02f, -3.35f);
-        float rotZ = 0.24f * std::sin(T * 0.22f + 0.4f) + 0.05f * T;
-        float tiltX = 0.20f * std::sin(T * 0.17f);
-        float tiltY = 0.15f * std::cos(T * 0.19f);
-        float scale = 1.08f * (1.0f + 0.035f * std::sin(T * 0.8f) + 0.045f * (beat - 0.5f));
+        float rotZ = 0.24f * std::sin(T * 0.22f + 0.4f) + 0.05f * T * (1.0f + 0.60f * aMid) + 0.35f * aMid;
+        float tiltX = 0.20f * std::sin(T * 0.17f) + 0.22f * aMid * std::sin(T * 0.7f);
+        float tiltY = 0.15f * std::cos(T * 0.19f) + 0.18f * aHigh * std::cos(T * 0.6f);
+        float scale = 1.08f * (1.0f + 0.035f * std::sin(T * 0.8f) + 0.045f * (beat - 0.5f)) * (1.0f + 0.16f * aBass + 0.05f * aHigh);
         Mat4 R = mat4RotZ(rotZ) * mat4RotX(tiltX) * mat4RotY(tiltY);
         auto xf = [&](const Vec3& v) {
             Vec4 r = R * Vec4(v * scale, 0.0f);
@@ -1725,10 +1774,10 @@ struct VulkanRenderer::Impl {
             SplatInstance si{};
             Vec4 pw = R * Vec4(s.pos * scale, 1.0f);
             Vec3 up = xf(s.axisU), vp = xf(s.axisV);
-            Vec3 col = palColor(s.hue);
-            float glow = s.glow * (0.9f + 0.25f * beat);
+            Vec3 col = palColor(clampf(s.hue + 0.16f * aMid, 0.0f, 1.0f));
+            float glow = s.glow * (0.9f + 0.25f * beat) * (1.0f + 0.26f * aHigh + 0.10f * aBass);
             si.pos[0] = center.x + pw.x; si.pos[1] = center.y + pw.y; si.pos[2] = center.z + pw.z;
-            si.pos[3] = s.opacity;
+            si.pos[3] = s.opacity * (0.86f + 0.24f * aLevel);
             si.color[0] = col.x * 1.35f; si.color[1] = col.y * 1.35f; si.color[2] = col.z * 1.35f; si.color[3] = 1.0f;
             si.axisU[0] = up.x; si.axisU[1] = up.y; si.axisU[2] = up.z; si.axisU[3] = glow;
             si.axisV[0] = vp.x; si.axisV[1] = vp.y; si.axisV[2] = vp.z; si.axisV[3] = s.emissive;
@@ -2090,10 +2139,12 @@ struct VulkanRenderer::Impl {
         st.energies[3] *= std::exp(-0.13f * dt);
         if (st.audioOn) {
             const float lvl = st.audioLevel, bass = st.audioBass, mid = st.audioMid, hi = st.audioTreble, beat = st.audioBeat;
-            st.energies[0] = clampf(st.energies[0] + (0.08f + 0.95f * bass * (0.35f + 0.65f * lvl) + 0.35f * beat) * dt, 0.0f, 1.0f);
-            st.energies[1] = clampf(st.energies[1] + (0.05f + 0.55f * beat + 0.42f * mid) * dt, 0.0f, 1.0f);
-            st.energies[2] = clampf(st.energies[2] + (0.05f + 0.58f * mid + 0.30f * hi + 0.16f * lvl) * dt, 0.0f, 1.0f);
-            st.energies[3] = clampf(st.energies[3] + (0.05f + 0.68f * hi + 0.36f * lvl + 0.28f * beat) * dt, 0.0f, 1.0f);
+            // Keep the Alchemy buffers dynamic under music instead of pinning them at 1.0:
+            // energetic drops push toward the top, quieter passages let them breathe down.
+            st.energies[0] = clampf(st.energies[0] + (0.008f + 0.090f * bass * (0.35f + 0.65f * lvl) + 0.045f * beat) * dt, 0.0f, 1.0f);
+            st.energies[1] = clampf(st.energies[1] + (0.006f + 0.075f * beat + 0.060f * mid) * dt, 0.0f, 1.0f);
+            st.energies[2] = clampf(st.energies[2] + (0.006f + 0.075f * mid + 0.050f * hi + 0.028f * lvl) * dt, 0.0f, 1.0f);
+            st.energies[3] = clampf(st.energies[3] + (0.006f + 0.085f * hi + 0.048f * lvl + 0.045f * beat) * dt, 0.0f, 1.0f);
         }
 
         // ---- Control Signals A/A1-A3 and BPM-locked MOD LFOs
@@ -2114,10 +2165,11 @@ struct VulkanRenderer::Impl {
             st.signals2[1] = clampf(0.15f + 0.85f * bass, 0.0f, 1.0f);
             st.signals2[2] = clampf(0.15f + 0.85f * hi, 0.0f, 1.0f);
             st.signals2[3] = clampf(0.15f + 0.85f * lvl, 0.0f, 1.0f);
-            st.signals[0] = clampf(0.10f + 0.55f * lvl + 0.45f * bass + 0.10f * st.V, 0.0f, 1.0f);
-            st.signals[1] = clampf(0.10f + 0.72f * beat + 0.28f * bass, 0.0f, 1.0f);
-            st.signals[2] = clampf(0.10f + 0.58f * mid + 0.30f * lvl + 0.08f * st.V, 0.0f, 1.0f);
-            st.signals[3] = clampf(0.10f + 0.62f * hi + 0.25f * lvl + 0.18f * beat, 0.0f, 1.0f);
+            // Keep A (bloom intensity) musical without saturating into a white-out at loud passages.
+            st.signals[0] = clampf(0.10f + 0.30f * lvl + 0.25f * bass + 0.08f * st.V, 0.0f, 1.0f);
+            st.signals[1] = clampf(0.12f + 0.60f * beat + 0.22f * bass, 0.0f, 1.0f);
+            st.signals[2] = clampf(0.12f + 0.50f * mid + 0.22f * lvl + 0.06f * st.V, 0.0f, 1.0f);
+            st.signals[3] = clampf(0.12f + 0.55f * hi + 0.20f * lvl + 0.14f * beat, 0.0f, 1.0f);
         }
 
         // ---- compose camera basis (sensor basis + drag yaw/pitch)
@@ -2148,8 +2200,12 @@ struct VulkanRenderer::Impl {
         const int e = st.effect;
         if (e == 8 || e == 16) {
             int sub = static_cast<int>(std::round(2.5f * st.timeDilation));
-            float feed = 0.0545f + 0.005f * std::sin(st.simT * 0.13f) + 0.005f * (st.signals[2] - 0.5f) + 0.004f * st.V;
-            float kill = 0.0620f + 0.0012f * std::sin(st.simT * 0.17f) + 0.0008f * (st.signals[3] - 0.5f);
+            const float aB = audioCurve(st.audioBass);
+            const float aH = audioCurve(st.audioTreble);
+            float feed = 0.0545f + 0.005f * std::sin(st.simT * 0.13f) + 0.005f * (st.signals[2] - 0.5f) + 0.004f * st.V
+                       + 0.006f * aB - 0.002f * aH;
+            float kill = 0.0620f + 0.0012f * std::sin(st.simT * 0.17f) + 0.0008f * (st.signals[3] - 0.5f)
+                       + 0.0025f * aH - 0.0020f * aB;
             rd.step(std::clamp(sub, 0, 5), feed, kill);
             std::memcpy(simStagingMapped[0], rd.pixels(), GrayScott::texSize());
             rdDirty = true;
@@ -2179,6 +2235,12 @@ struct VulkanRenderer::Impl {
         u.fx2 = Vec4(0, 1, 0, 0);
         u.style = Vec4(0, 0, 0, 0);
         u.misc = Vec4(st.paletteBlend, st.motionGain, st.sensorsOn ? 1.0f : 0.0f, 0);
+        auto curve = [](float v) {
+            v = clampf(v, 0.0f, 1.0f);
+            return clampf(std::pow(v, 0.65f) * 1.15f, 0.0f, 1.0f);
+        };
+        u.audio = Vec4(curve(st.audioBass), curve(st.audioMid), curve(st.audioTreble), curve(st.audioLevel));
+        u.audio2 = Vec4(clampf(st.audioBeat, 0.0f, 1.0f), st.audioOn ? 1.0f : 0.0f, 0.0f, 0.0f);
         return u;
     }
 

@@ -30,21 +30,24 @@ float sdBox(vec2 p, vec2 b) {
 #if STAGE_EFFECT == 0 || STAGE_EFFECT == 5
 #endif
 vec3 backdropSpace(vec2 p, vec2 uv, float t) {
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat();
     float r = length(p);
     float a = atan(p.y, p.x);
     float n = fbm3(p * 3.2 + vec2(t * 0.04, -t * 0.03));
     vec3 col = mix(pal(0.0) * 0.035, pal(0.2) * 0.12, smoothstep(0.65, 0.05, r));
     col += pal(0.55) * 0.10 * smoothstep(0.45, 0.85, n) * (0.5 + 0.5 * smoothstep(0.9, 0.1, r));
     // Concentric Zome-like halo behind the portal wall.
-    float rings = 0.5 + 0.5 * sin(r * 38.0 - t * 0.7 + a * 3.0 + n * 5.0);
-    col += pal(0.35) * pow(rings, 6.0) * 0.16 * smoothstep(0.9, 0.25, r);
-    col += pal(0.85) * exp(-r * r * 16.0) * 0.10;
+    float rings = 0.5 + 0.5 * sin(r * (38.0 + 12.0 * aM) - t * (0.7 + 0.9 * aM) + a * 3.0 + n * 5.0);
+    col += pal(0.35) * pow(rings, 6.0) * 0.16 * smoothstep(0.9, 0.25, r) * (0.8 + 0.6 * aH);
+    col += pal(0.85) * exp(-r * r * (16.0 + 6.0 * aB)) * (0.10 + 0.24 * aB + 0.08 * aBt);
     // Stars
-    vec2 cell = floor(uv * vec2(u.camUp.w * 120.0, 120.0));
-    vec2 f = fract(uv * vec2(u.camUp.w * 120.0, 120.0)) - 0.5;
+    vec2 starUV = uv * vec2(u.camUp.w * 120.0, 120.0);
+    vec2 cell = floor(starUV);
+    vec2 f = fract(starUV) - 0.5;
     float h = hash21(cell);
-    col += vec3(0.8, 0.9, 1.0) * step(0.955, h) * smoothstep(0.18, 0.0, length(f - (hash22(cell) - 0.5) * 0.6))
-           * (0.5 + 0.5 * sin(t * 2.0 + h * 80.0));
+    col += vec3(0.8, 0.9, 1.0) * step(0.955 - 0.030 * aH, h) * smoothstep(0.18, 0.0, length(f - (hash22(cell) - 0.5) * 0.6))
+           * (0.5 + 0.5 * sin(t * (2.0 + 3.0 * aH) + h * 80.0)) * (1.0 + 1.6 * aH);
+    col *= 0.92 + 0.14 * aB + 0.10 * aM;
     return col;
 }
 
@@ -135,30 +138,33 @@ vec3 portalWorld(int id, vec2 q, float t) {
 
 vec3 fxZomePortals(vec2 p, vec2 uv, float t) {
     float aspect = u.fx2.y;
-    float sx = clamp(aspect / 1.78, 0.58, 1.15);
-    float sr = clamp(aspect / 1.78, 0.70, 1.06);
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat();
+    float sx = clamp(aspect / 1.78, 0.58, 1.15) * (1.0 + 0.15 * aB);
+    float sr = clamp(aspect / 1.78, 0.70, 1.06) * (1.0 + 0.22 * aB + 0.07 * aBt);
     vec3 col = backdropSpace(p, uv, t);
     const float xs[5] = {-0.60, -0.31, 0.0, 0.31, 0.60};
     const float rs[5] = {0.130, 0.185, 0.235, 0.185, 0.130};
     int ids[5] = {0, 1, 2, 3, 4};
     for (int k = 0; k < 5; k++) {
-        vec2 c = vec2(xs[k] * sx, 0.015 * sin(t * 0.5 + float(k) * 1.3));
+        vec2 c = vec2(xs[k] * sx, 0.015 * sin(t * (0.5 + 0.7 * aM) + float(k) * 1.3) * (1.0 + 0.7 * aH));
         float rad = rs[k] * sr;
         float d = sdHexagon(p - c, rad);
         float inner = smoothstep(0.004, -0.006, d);
         if (inner > 0.001) {
             vec2 lq = (p - c) / (rad * 0.93);
-            lq = rot2(0.05 * sin(t * 0.3 + float(k))) * lq;
-            vec3 world = portalWorld(ids[k], lq * 1.05, t + float(k) * 4.0);
+            lq = rot2(0.05 * sin(t * (0.3 + 0.5 * aM) + float(k)) + 0.16 * aM) * lq;
+            vec3 world = portalWorld(ids[k], lq * 1.05, t * (1.0 + 0.30 * aM) + float(k) * 4.0 + 0.5 * aM);
             // Glassy curvature highlight inside the window.
             world *= 1.0 - 0.28 * smoothstep(0.55, 1.0, length(lq));
-            world += vec3(0.5, 0.6, 0.8) * 0.10 * smoothstep(0.2, 0.0, abs(lq.x + 0.35));
+            world += vec3(0.5, 0.6, 0.8) * (0.10 + 0.12 * aH) * smoothstep(0.2, 0.0, abs(lq.x + 0.35));
+            world *= 0.92 + 0.18 * aB + 0.14 * aH + 0.08 * aBt;
+            world += pal(0.50 + 0.30 * aM) * 0.06 * aM;
             col = mix(col, world, inner);
         }
         // Carved gilded frame with pulse.
-        float pulse = 0.75 + 0.25 * sin(t * 1.4 + float(k) * 1.9) + 0.18 * u.fx.z;
+        float pulse = 0.75 + 0.25 * sin(t * (1.4 + 0.8 * aM) + float(k) * 1.9) + 0.18 * u.fx.z + 0.22 * aH + 0.12 * aBt;
         float frame = exp(-abs(d) * (190.0 - 70.0 * rs[k])) * 1.15;
-        float halo = exp(-max(d, 0.0) * 22.0) * (1.0 - inner) * 0.28;
+        float halo = exp(-max(d, 0.0) * 22.0) * (1.0 - inner) * (0.28 + 0.32 * aB);
         col += mix(pal(0.65), pal(0.95), 0.5) * (frame + halo) * pulse;
         if (k == 0 || k == 4) {
             float corner = sdBox(p - c, vec2(rad * 0.86, rad * 0.86));
@@ -168,8 +174,8 @@ vec3 fxZomePortals(vec2 p, vec2 uv, float t) {
     // Floating portal sigils at the corners.
     for (int k = 0; k < 4; k++) {
         vec2 c = vec2((k % 2 == 0 ? -1.0 : 1.0) * (aspect * 0.5 - 0.11), (k < 2 ? 0.34 : -0.34) + 0.025 * sin(t * 0.6 + float(k)));
-        float rr = length(p - c) - 0.055;
-        col += pal(0.35 + 0.15 * float(k)) * (exp(-abs(rr) * 110.0) * 0.8 + exp(-abs(sdHexagon(p - c, 0.035)) * 150.0) * 0.45);
+        float rr = length(p - c) - 0.055 * (1.0 + 0.25 * aB);
+        col += pal(0.35 + 0.15 * float(k) + 0.10 * aM) * (exp(-abs(rr) * 110.0) * 0.8 + exp(-abs(sdHexagon(p - c, 0.035)) * 150.0) * 0.45) * (0.82 + 0.40 * aH + 0.16 * aBt);
     }
     return col;
 }
@@ -181,52 +187,57 @@ vec3 fxZomePortals(vec2 p, vec2 uv, float t) {
 #if STAGE_EFFECT == 0 || STAGE_EFFECT == 6
 vec3 fxAlchemy(vec2 p, vec2 uv, float t) {
     float aspect = u.fx2.y;
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat();
     float r = length(p);
     float a = atan(p.y, p.x);
     // Dark cosmic vessel.
     vec3 col = pal(0.0) * 0.028;
     col += pal(0.10) * 0.06 * (0.4 + 0.6 * fbm(p * 3.4 + vec2(sin(t * 0.11), cos(t * 0.09))));
     // Swirling plasma field in polar coordinates.
-    float swirlAng = a + 0.32 * sin(r * 9.0 - t * 0.55);
-    vec2 q = vec2(cos(swirlAng), sin(swirlAng)) * (r * 4.2) + vec2(0.0, t * 0.10);
-    float warp = fbm(q + fbm(q * 1.5 + 3.1 + t * 0.06) * 1.15);
-    float plasma = smoothstep(0.44, 0.80, warp);
-    col += pal(0.30) * plasma * 0.10 * smoothstep(0.9, 0.05, r);
+    float swirlAng = a + (0.32 + 0.22 * aM) * sin(r * (9.0 + 2.5 * aB) - t * (0.55 + 0.75 * aM));
+    vec2 q = vec2(cos(swirlAng), sin(swirlAng)) * (r * 4.2) + vec2(0.0, t * (0.10 + 0.18 * aH));
+    float warp = fbm(q + fbm(q * 1.5 + 3.1 + t * (0.06 + 0.10 * aM)) * (1.15 + 0.35 * aB));
+    float plasma = smoothstep(0.44 - 0.12 * aB, 0.80 - 0.10 * aH, warp);
+    col += pal(0.30 + 0.12 * aM) * plasma * (0.10 + 0.14 * aH) * smoothstep(0.9, 0.05, r);
     // Four elemental energy arms: Heat (0), Mass (1), Flow (2), Light (3).
     for (int k = 0; k < 4; k++) {
         float fk = float(k);
-        float armA = fk * MD_PI * 0.5 + 0.85 + 0.13 * sin(t * 0.30 + fk * 1.7);
+        float armA = fk * MD_PI * 0.5 + 0.85 + 0.13 * sin(t * (0.30 + 0.55 * aM) + fk * 1.7) + 0.18 * aM;
         float da = atan(sin(a - armA), cos(a - armA));
-        float arm = exp(-pow(da * 2.7, 2.0)) * smoothstep(0.86, 0.05, r) * smoothstep(0.025, 0.14, r);
-        float flowWave = 0.55 + 0.45 * sin(r * 46.0 - t * 2.1 + 2.0 * sin(da * 8.0 + fk) + fk * 1.3);
-        vec3 ac = pal(0.08 + 0.28 * fk);
-        ac = mix(ac, pal(0.96), 0.10 + 0.06 * fk);
+        float arm = exp(-pow(da * (2.7 - 0.45 * aB), 2.0)) * smoothstep(0.86 + 0.08 * aH, 0.05, r)
+                  * smoothstep(0.025 + 0.015 * aB, 0.14 + 0.03 * aB, r);
+        float flowWave = 0.55 + 0.45 * sin(r * (46.0 + 12.0 * aH) - t * (2.1 + 1.8 * aM) + 2.0 * sin(da * 8.0 + fk) + fk * 1.3);
+        vec3 ac = pal(0.08 + 0.28 * fk + 0.12 * aM);
+        ac = mix(ac, pal(0.96), 0.10 + 0.06 * fk + 0.12 * aH);
         float e = 0.35 + 0.65 * u.energies[k];
-        col += ac * arm * (0.34 + 0.52 * plasma + 0.55 * flowWave * (0.45 + 0.55 * plasma)) * e * 1.55;
+        col += ac * arm * (0.34 + 0.52 * plasma + 0.55 * flowWave * (0.45 + 0.55 * plasma)) * e * (1.38 + 0.22 * aH + 0.14 * aBt);
         // A billowing plume nested along each arm.
-        vec2 cp = vec2(cos(armA), sin(armA)) * (0.33 + 0.03 * sin(t * 0.9 + fk * 2.0));
+        vec2 cp = vec2(cos(armA), sin(armA)) * (0.33 + 0.03 * sin(t * 0.9 + fk * 2.0) + 0.06 * aB);
         vec2 dd = rot2(-armA) * (p - cp);
-        float plume = exp(-pow(dd.y / (0.055 + 0.016 * fk), 2.0)) * smoothstep(0.40, 0.0, abs(dd.x));
-        col += ac * plume * (0.42 + 0.55 * flowWave) * (0.60 + 0.40 * plasma) * 0.90 * e;
+        float plume = exp(-pow(dd.y / (0.055 + 0.016 * fk + 0.030 * aB + 0.018 * aH), 2.0)) * smoothstep(0.42, 0.0, abs(dd.x));
+        col += ac * plume * (0.42 + 0.55 * flowWave) * (0.60 + 0.40 * plasma) * 0.90 * e * (1.0 + 0.20 * aM);
         // Elemental orb at the arm's heart.
         float orr = length(p - cp);
-        col += ac * (exp(-orr * orr * 950.0) * 1.55 + exp(-pow((orr - 0.045) * 55.0, 2.0)) * 0.55) * (0.7 + 0.35 * u.fx.z);
+        col += ac * (exp(-orr * orr * (950.0 - 250.0 * aB)) * 1.55 + exp(-pow((orr - (0.045 + 0.020 * aH)) * 55.0, 2.0)) * 0.55)
+               * (0.7 + 0.35 * u.fx.z + 0.35 * aBt);
     }
     // Beat rings and the central alchemical sigil.
-    float rings = exp(-pow((r - (0.15 + 0.05 * u.fx.z)) * 28.0, 2.0)) * 0.42;
-    rings += exp(-pow((r - 0.30) * 24.0, 2.0)) * 0.24;
-    rings += exp(-pow((r - 0.50 + 0.02 * sin(t * 0.5)) * 18.0, 2.0)) * 0.12;
-    col += pal(0.92) * rings * (0.45 + 0.55 * u.fx.z) * (0.5 + 0.5 * smoothstep(0.65, 0.15, r));
-    float sig = sdHexagon(p, 0.082);
-    col += pal(0.88) * exp(-abs(sig) * 120.0) * 0.85;
-    col += pal(0.62) * exp(-pow((r - 0.125 - 0.02 * sin(a * 3.0 + t)) * 52.0, 2.0)) * 0.55;
-    float star = pow(0.5 + 0.5 * cos(a * 8.0 + t * 0.2), 10.0) * exp(-r * 8.5);
-    col += pal(0.95) * star * 0.38;
+    float rings = exp(-pow((r - (0.15 + 0.05 * u.fx.z + 0.05 * aB + 0.03 * aBt)) * 28.0, 2.0)) * 0.42;
+    rings += exp(-pow((r - (0.30 + 0.05 * aM)) * 24.0, 2.0)) * 0.24;
+    rings += exp(-pow((r - (0.50 + 0.06 * aH) + 0.02 * sin(t * (0.5 + 0.6 * aM))) * 18.0, 2.0)) * 0.12;
+    col += pal(0.92) * rings * (0.45 + 0.55 * u.fx.z) * (0.5 + 0.5 * smoothstep(0.65, 0.15, r)) * (1.0 + 0.45 * aH);
+    float sig = sdHexagon(p, 0.082 + 0.020 * aM + 0.010 * aB);
+    col += pal(0.88 + 0.08 * aM) * exp(-abs(sig) * (120.0 + 30.0 * aH)) * 0.85;
+    col += pal(0.62) * exp(-pow((r - (0.125 + 0.04 * aB) - 0.02 * sin(a * 3.0 + t * (1.0 + 0.5 * aM))) * 52.0, 2.0)) * 0.55;
+    float star = pow(0.5 + 0.5 * cos(a * 8.0 + t * (0.2 + 0.5 * aM)), 10.0) * exp(-r * 8.5);
+    col += pal(0.95) * star * (0.38 + 0.35 * aM + 0.25 * aBt);
     // Sparse sparks.
     vec2 sc = uv * vec2(aspect * 70.0, 70.0);
     float sh = hash21(floor(sc));
-    col += pal(0.9) * step(0.972, sh) * smoothstep(0.2, 0.0, length(fract(sc) - 0.5)) * (0.45 + 0.45 * sin(t * 3.0 + sh * 90.0));
+    col += pal(0.9) * step(0.972 - 0.035 * aH, sh) * smoothstep(0.2, 0.0, length(fract(sc) - 0.5))
+         * (0.45 + 0.45 * sin(t * (3.0 + 3.0 * aM) + sh * 90.0)) * (1.0 + 1.4 * aH);
     col *= 1.0 - 0.32 * pow(length((uv - 0.5) * vec2(1.05, 1.0)) * 1.32, 2.25);
+    col *= 0.95 + 0.08 * aB + 0.06 * aM + 0.05 * aH;
     return col;
 }
 
@@ -266,25 +277,28 @@ vec2 curlFlow(vec2 q, float tt, float curlAmt) {
 }
 
 float dyeBase(vec2 q, float tt, int k, float breath) {
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh();
     float fk = float(k);
     float cy = -0.285 + fk * 0.19;
     cy += 0.072 * sin(q.x * 2.3 - tt * 0.48 + fk * 1.55) + 0.028 * sin(q.x * 5.1 - tt * 1.25 + fk * 2.3);
-    float w = 0.070 + 0.028 * sin(q.x * 3.1 + fk * 1.9 + tt * 0.2);
-    float x = (q.y - cy) / w;
+    float w = 0.070 + 0.028 * sin(q.x * 3.1 + fk * 1.9 + tt * 0.2) + 0.040 * aB - 0.014 * aH;
+    float x = (q.y - cy) / max(0.025, w);
     float band = 1.0 / (1.0 + x * x * 1.6);
     band *= band;
-    float pulse = 0.5 + 0.5 * sin(q.x * 7.5 - tt * (2.3 + 2.4 * breath) + fk * 1.5 + 0.5 * sin(q.y * 7.0 + fk));
+    float pulse = 0.5 + 0.5 * sin(q.x * (7.5 + 2.0 * aH) - tt * (2.3 + 2.4 * breath + 1.6 * aM) + fk * 1.5 + 0.5 * sin(q.y * 7.0 + fk + 2.0 * aB));
     float puffs = smoothstep(0.18, 0.72, pulse);
     float filx = (q.y - cy - 0.055 * sin(q.x * 4.0 + tt * 0.5 + fk * 2.0)) / (w * 0.36);
     float fil = 1.0 / (1.0 + filx * filx * 2.2);
-    return (band * (0.24 + 0.76 * puffs) + fil * 0.36) * (0.75 + 0.35 * u.energies.x);
+    return (band * (0.24 + 0.76 * puffs) + fil * (0.36 + 0.10 * aH)) * (0.75 + 0.35 * u.energies.x)
+         * (0.90 + 0.18 * aB + 0.12 * aM);
 }
 
 vec3 chromaticBreath(vec2 p, vec2 uv, float t, float strength) {
     float aspect = u.fx2.y;
-    float breath = 0.5 + 0.5 * sin(t * 1.15 + 0.7);
-    float curlAmt = 0.86 + 0.45 * u.motion.z + 0.25 * u.energies.z + 0.12 * sin(t * 0.3);
-    vec2 pos = p;
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat();
+    float breath = 0.5 + 0.5 * sin(t * (1.15 + 0.55 * aM) + 0.7) + 0.16 * aB;
+    float curlAmt = 0.86 + 0.45 * u.motion.z + 0.25 * u.energies.z + 0.12 * sin(t * 0.3) + 0.60 * aM + 0.35 * aB;
+    vec2 pos = p * (1.0 + 0.10 * aB);
     vec3 dens = vec3(0.0);
     float dt = 0.078;
     const int STEPS = 5;
@@ -314,8 +328,8 @@ vec3 chromaticBreath(vec2 p, vec2 uv, float t, float strength) {
     // Nozzle flare on the left edge, breathing with the clock.
     vec2 noz = vec2(-aspect * 0.5 + 0.055, 0.0);
     vec2 nd = p - noz;
-    float flare = exp(-dot(nd, nd) * 90.0) * 0.9 + exp(-pow(nd.y * 14.0, 2.0)) * exp(-max(nd.x, 0.0) * 7.0) * 0.35;
-    col += pal(0.95) * flare * (0.55 + 0.45 * breath) * 1.4;
+    float flare = exp(-dot(nd, nd) * (90.0 - 25.0 * aB)) * 0.9 + exp(-pow(nd.y * (14.0 + 6.0 * aH), 2.0)) * exp(-max(nd.x, 0.0) * 7.0) * 0.35;
+    col += pal(0.95) * flare * (0.55 + 0.45 * breath + 0.22 * aH + 0.12 * aBt) * 1.2;
     // Importance-sampled sparkles: cell sparkles drifting with the flow.
     vec2 sp = rot2(t * 0.04) * p;
     vec2 sc = sp * vec2(aspect * 78.0, 78.0);
@@ -323,15 +337,16 @@ vec3 chromaticBreath(vec2 p, vec2 uv, float t, float strength) {
     float h = hash21(cid);
     vec2 off = (hash22(cid + 3.1) - 0.5) * 0.7;
     float tw = 0.55 + 0.45 * sin(t * (2.0 + 3.0 * h) + h * 60.0);
-    float star = step(0.905, h) * smoothstep(0.17, 0.0, length(fract(sc) - 0.5 - off));
+    float star = step(0.905 - 0.045 * aH, h) * smoothstep(0.17 + 0.05 * aH, 0.0, length(fract(sc) - 0.5 - off));
     float local = smoothstep(0.05, 0.45, sum + 0.25 * fbm(p * 2.0));
-    col += pal(0.90 + 0.08 * h) * star * tw * local * (1.1 + 1.8 * h) * (0.7 + 0.5 * breath);
+    col += pal(0.90 + 0.08 * h) * star * tw * local * (1.1 + 1.8 * h) * (0.7 + 0.5 * breath) * (1.0 + 0.8 * aH + 0.3 * aBt);
     // Flare star cross at the nozzle.
     col += vec3(1.0, 0.92, 0.8) * exp(-abs(nd.y) * 190.0) * exp(-abs(nd.x) * 14.0) * 0.7 * breath;
     // Vignette and grain
     float vig = 1.0 - 0.28 * pow(length(vUv - 0.5) * 1.35, 2.2);
     col *= vig;
     col += (hash21(uv * 1000.0 + t) - 0.5) * 0.015;
+    col *= 0.95 + 0.08 * aB + 0.06 * aM + 0.06 * aH;
     return col * strength;
 }
 
@@ -341,26 +356,28 @@ vec3 chromaticBreath(vec2 p, vec2 uv, float t, float strength) {
 // ---------------------------------------------------------------------------
 #if STAGE_EFFECT == 0 || STAGE_EFFECT == 8
 vec3 fxTuringAura(vec2 p, vec2 uv, float t) {
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat(), aLv = bandLevel();
     float r = length(p);
     float a = atan(p.y, p.x);
-    vec2 suv = p * 1.08 + 0.5 + vec2(0.05 * sin(t * 0.12), 0.04 * cos(t * 0.1));
+    float zoom = 1.08 * (1.0 + 0.20 * aB + 0.05 * aBt);
+    vec2 suv = p * zoom + 0.5 + vec2(0.05 * sin(t * (0.12 + 0.35 * aM)) + 0.035 * aM, 0.04 * cos(t * 0.1) - 0.025 * aH);
     vec3 rd = texture(uTex0, suv).rgb;
-    float B = rd.g;
+    float B = clamp(rd.g * (0.85 + 0.35 * aB + 0.20 * aM) + 0.08 * aH, 0.0, 1.25);
     // Eight-lobed petal aura mask.
-    float lobes = 0.55 + 0.45 * pow(0.5 + 0.5 * cos(a * 8.0 + 0.3 * sin(t * 0.25)), 1.4);
-    float aura = smoothstep(0.62, 0.12, r) * (0.25 + 0.75 * lobes);
+    float lobes = 0.55 + 0.45 * pow(0.5 + 0.5 * cos(a * (8.0 + 2.0 * aM) + 0.3 * sin(t * 0.25) + 1.2 * aM), 1.4);
+    float aura = smoothstep(0.62 + 0.10 * aB, 0.12, r / (1.0 + 0.12 * aB)) * (0.25 + 0.75 * lobes);
     vec3 col = pal(0.0) * 0.025 + pal(0.1) * 0.06 * fbm(p * 4.0 + t * 0.03);
     // Reaction-diffusion grown patterns glowing in the palettes.
-    float pat = smoothstep(0.08, 0.75, B);
-    vec3 cA = mix(pal(0.15), pal(0.55), smoothstep(0.0, 0.6, B));
-    vec3 cB = mix(pal(0.60), pal(0.95), smoothstep(0.35, 1.0, B));
-    float ridge = pow(clamp(1.0 - abs(B - 0.38) * 3.2, 0.0, 1.0), 3.0);
-    col += cA * pat * aura * 0.95;
-    col += cB * ridge * aura * 0.85;
+    float pat = smoothstep(0.08 - 0.04 * aH, 0.75, B);
+    vec3 cA = mix(pal(0.15 + 0.10 * aM), pal(0.55), smoothstep(0.0, 0.6, B));
+    vec3 cB = mix(pal(0.60), pal(0.95 - 0.08 * aM), smoothstep(0.35, 1.0, B));
+    float ridge = pow(clamp(1.0 - abs(B - (0.38 + 0.08 * aB)) * (3.2 + 0.8 * aH), 0.0, 1.0), 3.0);
+    col += cA * pat * aura * 0.95 * (0.90 + 0.18 * aB + 0.10 * aLv);
+    col += cB * ridge * aura * (0.88 + 0.28 * aH + 0.18 * aBt);
     // Bright corolla rings and central halo.
-    col += pal(0.85) * exp(-pow((r - 0.30 - 0.02 * sin(a * 8.0 + t * 0.3)) * 28.0, 2.0)) * 0.45;
-    col += pal(0.98) * exp(-r * r * 65.0) * 0.30;
-    col += pal(0.45) * 0.20 * exp(-pow((r - 0.45) * 15.0, 2.0)) * (0.5 + 0.5 * sin(a * 6.0 - t * 0.4));
+    col += pal(0.85) * exp(-pow((r - (0.30 + 0.05 * aB + 0.02 * sin(a * 8.0 + t * (0.3 + 0.5 * aM)))) * 28.0, 2.0)) * 0.45 * (1.0 + 0.4 * aBt);
+    col += pal(0.98) * exp(-r * r * (65.0 - 20.0 * aB)) * 0.30 * (1.0 + 0.35 * aM);
+    col += pal(0.45) * 0.20 * exp(-pow((r - (0.45 + 0.05 * aH)) * 15.0, 2.0)) * (0.5 + 0.5 * sin(a * 6.0 - t * (0.4 + 0.6 * aM))) * (1.0 + 0.6 * aH);
     // Dark corner foliage silhouettes.
     float corner = smoothstep(0.45, 0.95, length(p * vec2(0.85, 1.0)));
     col *= 1.0 - 0.35 * corner;
@@ -374,15 +391,17 @@ vec3 fxTuringAura(vec2 p, vec2 uv, float t) {
 #if STAGE_EFFECT == 0 || STAGE_EFFECT == 9
 vec3 fxCymatic(vec2 p, vec2 uv, float t) {
     float aspect = u.fx2.y;
-    const float R = 0.452;
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat();
+    float R = 0.452 * (1.0 + 0.12 * aB + 0.04 * aBt);
     vec3 col = vec3(0.004, 0.005, 0.016);
     // Stage floor behind the lacquer disc.
     float floorR = length(p * vec2(0.9, 1.5));
-    col += pal(0.0) * 0.05 * (0.5 + 0.5 * fbm(p * 5.0 + t * 0.02));
-    col += pal(0.2) * 0.08 * exp(-pow((p.y + 0.42) * 9.0, 2.0));
+    col += pal(0.0) * 0.05 * (0.5 + 0.5 * fbm(p * 5.0 + t * (0.02 + 0.03 * aM))) * (0.85 + 0.35 * aB);
+    col += pal(0.2 + 0.1 * aM) * 0.08 * exp(-pow((p.y + 0.42) * 9.0, 2.0)) * (1.0 + 0.45 * aB);
     vec2 sc0 = uv * vec2(aspect * 90.0, 90.0);
     float h0 = hash21(floor(sc0));
-    col += vec3(0.8, 0.9, 1.0) * step(0.975, h0) * smoothstep(0.2, 0.0, length(fract(sc0) - 0.5)) * (0.5 + 0.5 * sin(t * 2.0 + h0 * 80.0));
+    col += vec3(0.8, 0.9, 1.0) * step(0.975 - 0.030 * aH, h0) * smoothstep(0.2, 0.0, length(fract(sc0) - 0.5))
+         * (0.5 + 0.5 * sin(t * (2.0 + 3.0 * aH) + h0 * 80.0)) * (1.0 + 1.5 * aH);
 
     vec2 c0 = vec2(0.0, 0.006);
     vec2 dp = p - c0;
@@ -403,17 +422,17 @@ vec3 fxCymatic(vec2 p, vec2 uv, float t) {
         disc += pal(0.45) * 0.10 * exp(-pow((r - 0.84) * 30.0, 2.0));
         disc += pal(0.9) * 0.02 * fbm(q * 9.0 + 1.3);
 
-        // Three Chladni modes with band-driven weights.
-        vec2 xy = q * 0.86;
-        float w1 = 0.45 + 0.85 * u.signals.y + 0.35 * u.energies.x + 0.25 * u.fx.z;
-        float w2 = 0.45 + 0.85 * u.signals.z + 0.35 * u.energies.z + 0.20 * (1.0 - u.fx.z);
-        float w3 = 0.45 + 0.85 * u.signals.w + 0.35 * u.energies.y + 0.25 * u.signals.x;
+        // Three Chladni modes: bass drives mode 1, mid drives mode 2, high drives mode 3.
+        vec2 xy = q * 0.86 * (1.0 + 0.04 * aB) + 0.012 * aM * vec2(sin(t * 1.9), cos(t * 1.6));
+        float w1 = 0.45 + 0.85 * u.signals.y + 0.35 * u.energies.x + 0.25 * u.fx.z + 1.25 * aB;
+        float w2 = 0.45 + 0.85 * u.signals.z + 0.35 * u.energies.z + 0.20 * (1.0 - u.fx.z) + 1.25 * aM;
+        float w3 = 0.45 + 0.85 * u.signals.w + 0.35 * u.energies.y + 0.25 * u.signals.x + 1.25 * aH;
         float z1 = cos(1.0 * MD_PI * xy.x) * cos(5.0 * MD_PI * xy.y) - cos(5.0 * MD_PI * xy.x) * cos(1.0 * MD_PI * xy.y);
         float z2 = cos(2.0 * MD_PI * xy.x) * cos(5.0 * MD_PI * xy.y) - cos(5.0 * MD_PI * xy.x) * cos(2.0 * MD_PI * xy.y);
         float z3 = cos(3.0 * MD_PI * xy.x) * cos(6.0 * MD_PI * xy.y) - cos(6.0 * MD_PI * xy.x) * cos(3.0 * MD_PI * xy.y);
-        vec3 c1 = pal(0.78);
-        vec3 c2 = pal(0.30);
-        vec3 c3 = pal(0.55);
+        vec3 c1 = pal(0.78 + 0.06 * aM);
+        vec3 c2 = pal(0.30 + 0.10 * aM);
+        vec3 c3 = pal(0.55 - 0.05 * aB);
         float n1 = exp(-abs(z1) * (22.0 + 10.0 * w1));
         float n2 = exp(-abs(z2) * (22.0 + 10.0 * w2));
         float n3 = exp(-abs(z3) * (20.0 + 8.0 * w3));
@@ -429,40 +448,43 @@ vec3 fxCymatic(vec2 p, vec2 uv, float t) {
         vec2 go = (hash22(gi + 3.7) - 0.5) * 0.55;
         float gh = hash21(gi + 11.0);
         float grainDot = smoothstep(0.16, 0.03, length(gf - go));
-        float grain = grainDot * step(0.35, gh);
-        vec2 g2 = q * 115.0 + 7.3;
+        float grain = grainDot * step(0.35 - 0.14 * aH, gh);
+        vec2 g2 = q * (115.0 + 25.0 * aH) + 7.3;
         vec2 gi2 = floor(g2), gf2 = fract(g2) - 0.5;
-        float grain2 = smoothstep(0.12, 0.02, length(gf2 - (hash22(gi2) - 0.5) * 0.5)) * step(0.55, hash21(gi2 + 5.0));
-        float shimmer = 0.82 + 0.18 * sin(t * (2.0 + gh * 4.0) + gh * 60.0);
+        float grain2 = smoothstep(0.12, 0.02, length(gf2 - (hash22(gi2) - 0.5) * 0.5)) * step(0.55 - 0.12 * aH, hash21(gi2 + 5.0));
+        float shimmer = 0.82 + (0.18 + 0.20 * aH) * sin(t * (2.0 + gh * 4.0 + 2.2 * aM) + gh * 60.0);
         // Granular layers follow each mode's nodal set.
         disc += c1 * (n1 * 1.15 + grain * n1 * 2.6 + grain2 * n1 * 4.2) * (0.55 + 0.45 * w1) * shimmer;
         disc += c2 * (n2 * 1.05 + grain * n2 * 2.4 + grain2 * n2 * 3.8) * (0.55 + 0.45 * w2) * shimmer;
         disc += c3 * (n3 * 1.0 + grain * n3 * 2.3 + grain2 * n3 * 3.6) * (0.55 + 0.45 * w3) * shimmer;
         // Combined standing-wave ridge, white-hot on beat.
-        disc += mix(c1, vec3(1.0, 0.95, 0.85), 0.45) * nComb * (0.55 + 0.55 * u.fx.z);
+        disc += mix(c1, vec3(1.0, 0.95, 0.85), 0.45) * nComb * (0.55 + 0.55 * u.fx.z + 0.35 * aBt);
+        disc *= 0.92 + 0.14 * aB + 0.10 * aM + 0.10 * aH;
         // Scattered loose grains drifting with vibration.
-        float loose = grainDot * step(0.80, gh) * (1.0 - nComb) * 0.35 * (0.5 + 0.5 * sin(t * 3.0 + gh * 30.0));
+        float loose = grainDot * step(0.80 - 0.08 * aH, gh) * (1.0 - nComb) * (0.35 + 0.25 * aH)
+                    * (0.5 + 0.5 * sin(t * (3.0 + 2.5 * aM) + gh * 30.0));
         disc += mix(c1, c2, gh) * loose;
         // Corolla petal echoes around the plate rim.
         float petals = 0.5 + 0.5 * cos(a * 16.0 + 0.25 * sin(t * 0.5));
-        disc += pal(0.85) * exp(-pow((r - (0.90 + 0.035 * petals)) * 55.0, 2.0)) * 0.20;
+        disc += pal(0.85) * exp(-pow((r - (0.90 + 0.035 * petals + 0.02 * aB)) * 55.0, 2.0)) * (0.20 + 0.18 * aH);
         // Double lacquer rim.
         float rim = exp(-pow((r - 0.978) * 160.0, 2.0)) * 1.25;
         float innerRim = exp(-pow((r - 0.935) * 190.0, 2.0)) * 0.55;
         disc += mix(pal(0.65), pal(0.95), 0.55) * (rim + innerRim) * (0.75 + 0.25 * u.fx.z);
         // Circumferential tick marks on the rim.
         float ticks = step(0.92, cos(a * 72.0)) * exp(-pow((r - 0.958) * 180.0, 2.0));
-        disc += pal(0.9) * ticks * 0.45;
+        disc += pal(0.9) * ticks * (0.45 + 0.40 * aH);
         // Soft edge antialiasing of the disc.
         float discAA = smoothstep(1.005, 0.992, rr);
         col = mix(col, disc, discAA);
     }
     // Volumetric bloom painted around the plate rim.
     float halo = exp(-pow((rr - 0.98) * 5.2, 2.0));
-    col += pal(0.55) * 0.12 * halo * (0.6 + 0.4 * u.signals.x);
+    col += pal(0.55 + 0.15 * aM) * (0.12 + 0.12 * aB) * halo * (0.6 + 0.4 * u.signals.x + 0.4 * aBt);
     // Vignette
     col *= 1.0 - 0.35 * pow(length((uv - 0.5) * vec2(1.1, 1.0)) * 1.3, 2.4);
     col += (hash21(uv * 900.0 + t) - 0.5) * 0.012;
+    col *= 0.96 + 0.07 * aB + 0.05 * aM + 0.05 * aH;
     return col;
 }
 
@@ -473,38 +495,40 @@ vec3 fxCymatic(vec2 p, vec2 uv, float t) {
 #if STAGE_EFFECT == 0 || STAGE_EFFECT == 10
 vec3 fxLumenBg(vec2 p, vec2 uv, float t) {
     float aspect = u.fx2.y;
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat();
     float r = length(p * vec2(0.85, 1.0));
     vec3 col = pal(0.0) * 0.035;
-    col = mix(col, pal(0.2) * 0.16, smoothstep(0.85, 0.05, r) * 0.75);
-    // Mist layers.
-    float m1 = fbm(p * 2.6 + vec2(t * 0.025, -t * 0.04));
-    float m2 = fbm(p * 5.0 + vec2(-t * 0.04, t * 0.03) + 4.2);
-    col += pal(0.35) * 0.16 * smoothstep(0.42, 0.85, m1) * (0.45 + 0.55 * smoothstep(0.75, 0.05, r));
-    col += pal(0.62) * 0.11 * smoothstep(0.48, 0.9, m2) * smoothstep(0.95, 0.15, r);
-    col += pal(0.92) * 0.07 * exp(-r * r * 9.0);
+    col = mix(col, pal(0.2 + 0.1 * aM) * 0.16, smoothstep(0.85, 0.05, r) * 0.75);
+    // Mist layers: mid shifts the eddy speed and density, high sharpens the fine mist.
+    float m1 = fbm(p * 2.6 + vec2(t * (0.025 + 0.045 * aM), -t * (0.04 + 0.03 * aB)));
+    float m2 = fbm(p * (5.0 + 1.2 * aH) + vec2(-t * (0.04 + 0.05 * aM), t * (0.03 + 0.04 * aH)) + 4.2);
+    col += pal(0.35) * 0.16 * smoothstep(0.42 - 0.10 * aB, 0.85, m1) * (0.45 + 0.55 * smoothstep(0.75, 0.05, r)) * (1.0 + 0.20 * aM);
+    col += pal(0.62) * 0.11 * smoothstep(0.48, 0.9, m2) * smoothstep(0.95, 0.15, r) * (1.0 + 0.25 * aH);
+    col += pal(0.92) * (0.07 + 0.04 * aB) * exp(-r * r * (9.0 - 2.5 * aB));
     // Horizon light bed where the roots take hold.
     float gy = p.y + 0.385;
-    col += mix(pal(0.55), pal(0.95), 0.5) * 0.22 * exp(-gy * gy * 38.0) * (0.65 + 0.35 * sin(p.x * 3.0 + t * 0.4));
-    col += pal(0.75) * 0.10 * exp(-max(p.y + 0.395, 0.0) * 14.0) * step(p.y, -0.395);
-    // Misty light shafts from above.
+    col += mix(pal(0.55), pal(0.95), 0.5) * (0.22 + 0.08 * aB) * exp(-gy * gy * (38.0 - 10.0 * aB)) * (0.65 + 0.35 * sin(p.x * (3.0 + aM) + t * (0.4 + 0.6 * aM)) + 0.15 * aBt);
+    col += pal(0.75) * 0.10 * exp(-max(p.y + 0.395, 0.0) * 14.0) * step(p.y, -0.395) * (1.0 + 0.5 * aH);
+    // Misty light shafts from above: mid sways them, high brightens their edges.
     for (int i = 0; i < 3; i++) {
         float fi = float(i);
-        float sx = -0.55 + 0.55 * fi + 0.12 * sin(t * 0.17 + fi * 2.0);
-        float beam = exp(-pow((p.x - sx - 0.35 * p.y) * (5.0 + fi), 2.0)) * smoothstep(-0.5, 0.45, p.y);
-        col += pal(0.6 + 0.13 * fi) * beam * 0.12 * (0.6 + 0.4 * sin(t * 0.5 + fi));
+        float sx = -0.55 + 0.55 * fi + 0.12 * sin(t * (0.17 + 0.40 * aM) + fi * 2.0) + 0.10 * aB * sin(t * 0.8 + fi);
+        float beam = exp(-pow((p.x - sx - 0.35 * p.y) * (5.0 + fi + 1.5 * aH), 2.0)) * smoothstep(-0.5, 0.45, p.y);
+        col += pal(0.6 + 0.13 * fi + 0.08 * aM) * beam * (0.12 + 0.10 * aH) * (0.6 + 0.4 * sin(t * (0.5 + 0.5 * aM) + fi));
     }
     // Ghostly attractor points waiting in the canopy.
     vec2 ac = p * vec2(20.0, 20.0);
     vec2 aid = floor(ac);
     float ah = hash21(aid);
     vec2 af = fract(ac) - 0.5;
-    float tw = 0.55 + 0.45 * sin(t * 1.7 + ah * 70.0);
-    float halo = smoothstep(0.22, 0.0, length(af - (hash22(aid) - 0.5) * 0.6)) * step(0.80, ah);
-    col += mix(pal(0.65), pal(0.95), ah) * halo * tw * 0.75 * smoothstep(0.72, 0.2, length(p - vec2(0.0, -0.08)));
+    float tw = 0.55 + 0.45 * sin(t * (1.7 + 2.0 * aH) + ah * 70.0);
+    float halo = smoothstep(0.22, 0.0, length(af - (hash22(aid) - 0.5) * 0.6)) * step(0.80 - 0.07 * aH, ah);
+    col += mix(pal(0.65 + 0.10 * aM), pal(0.95), ah) * halo * tw * (0.75 + 0.55 * aH) * smoothstep(0.72, 0.2, length(p - vec2(0.0, -0.08)));
     // Floor grid hints.
-    float floorLine = exp(-pow(sin((p.x) * 26.0 + t * 0.1) * 0.5, 2.0)) * smoothstep(-0.39, -0.5, p.y);
-    col += pal(0.3) * 0.06 * floorLine;
+    float floorLine = exp(-pow(sin((p.x) * (26.0 + 8.0 * aM) + t * 0.1) * 0.5, 2.0)) * smoothstep(-0.39, -0.5, p.y);
+    col += pal(0.3) * (0.06 + 0.05 * aB) * floorLine;
     col *= 1.0 - 0.32 * pow(length((uv - 0.5) * vec2(1.05, 1.0)) * 1.3, 2.3);
+    col *= 0.93 + 0.14 * aB + 0.10 * aM + 0.08 * aH;
     return col;
 }
 
@@ -515,47 +539,51 @@ vec3 fxLumenBg(vec2 p, vec2 uv, float t) {
 #if STAGE_EFFECT == 0 || STAGE_EFFECT == 11
 vec3 fxMycelial(vec2 p, vec2 uv, float t) {
     float aspect = u.fx2.y;
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat();
     vec2 tx = vec2(1.0 / 288.0, 1.0 / 162.0);
     float tr = texture(uTex0, uv).r;
     float nb = 0.25 * (texture(uTex0, uv + vec2(tx.x * 1.5, 0.0)).r + texture(uTex0, uv - vec2(tx.x * 1.5, 0.0)).r
                      + texture(uTex0, uv + vec2(0.0, tx.y * 1.5)).r + texture(uTex0, uv - vec2(0.0, tx.y * 1.5)).r);
-    // Emphasise bright veins against the darker exploratory mesh.
-    float v = smoothstep(0.08, 0.92, tr);
-    float glow = max(nb - tr * 0.55, 0.0) * 1.6;
+    // Emphasise bright veins against the darker exploratory mesh; bass thickens veins.
+    float v = smoothstep(0.08 - 0.045 * aB, 0.92, tr + 0.06 * aB + 0.03 * aBt);
+    float glow = max(nb - tr * (0.55 - 0.10 * aB), 0.0) * (1.6 + 0.9 * aH + 0.5 * aB);
     vec3 col = pal(0.0) * 0.022;
-    col += pal(0.08) * 0.075 * (0.35 + 0.65 * fbm3(p * 3.5 + t * 0.03));
+    col += pal(0.08 + 0.12 * aM) * 0.075 * (0.35 + 0.65 * fbm3(p * 3.5 + t * (0.03 + 0.05 * aM))) * (0.85 + 0.45 * aM);
     // Exploratory fine mesh below the vein threshold (thin, low-intensity web).
-    float web = smoothstep(0.07, 0.42, tr) * (1.0 - smoothstep(0.38, 0.72, tr));
-    col += mix(pal(0.24) * 0.72, pal(0.46) * 0.85, smoothstep(0.1, 0.4, tr)) * web * 0.52 * (0.75 + 0.25 * sin(t * 1.7 + p.x * 5.0 - p.y * 4.0));
+    float web = smoothstep(0.07 - 0.03 * aB, 0.42, tr) * (1.0 - smoothstep(0.38, 0.72, tr));
+    col += mix(pal(0.24) * 0.72, pal(0.46 + 0.10 * aM) * 0.85, smoothstep(0.1, 0.4, tr)) * web * (0.52 + 0.16 * aM + 0.10 * aH)
+         * (0.75 + 0.25 * sin(t * (1.7 + 1.5 * aM) + p.x * 5.0 - p.y * 4.0));
     // Network colour ramp: teal -> cyan -> magenta -> gold.
-    vec3 vein = mix(pal(0.18) * 0.55, pal(0.46), smoothstep(0.16, 0.56, v));
-    vein = mix(vein, pal(0.74), smoothstep(0.56, 0.84, v));
+    vec3 vein = mix(pal(0.18 + 0.08 * aM) * 0.55, pal(0.46), smoothstep(0.16, 0.56, v));
+    vein = mix(vein, pal(0.74 - 0.06 * aB), smoothstep(0.56, 0.84, v));
     vein = mix(vein, pal(0.97), smoothstep(0.84, 0.99, v));
     float mask = smoothstep(0.20, 0.66, v);
-    float pulse = 0.74 + 0.26 * sin(t * 3.2 - v * 22.0 + p.x * 7.0 + p.y * 4.0);
-    col += vein * mask * pulse * (0.92 + 0.40 * u.energies.z);
-    col += pal(0.58) * glow * 0.52 + pal(0.30) * glow * 0.20;
-    // Travelling nutrient pulses along the brightest veins.
+    float pulse = 0.74 + 0.26 * sin(t * (3.2 + 2.5 * aM) - v * 22.0 + p.x * 7.0 + p.y * 4.0);
+    col += vein * mask * pulse * (0.92 + 0.40 * u.energies.z) * (0.92 + 0.20 * aB + 0.14 * aM + 0.10 * aBt);
+    col += pal(0.58) * glow * 0.52 + pal(0.30 + 0.12 * aH) * glow * 0.20;
+    // Travelling nutrient pulses along the brightest veins (high drives sparkle/pulse rate).
     float high = smoothstep(0.60, 0.95, v);
-    col += pal(0.95) * high * high * 0.34 * pow(0.5 + 0.5 * sin(t * 4.0 - v * 34.0 + p.y * 14.0), 3.0);
+    col += pal(0.95) * high * high * (0.34 + 0.14 * aH + 0.14 * aBt) * pow(0.5 + 0.5 * sin(t * (4.0 + 3.0 * aH) - v * 34.0 + p.y * 14.0), 3.0);
     // Dark vignette behind the network.
     col *= 1.0 - 0.30 * pow(length((uv - 0.5) * vec2(1.08, 1.0)) * 1.35, 2.2);
     // Four voices: glowing orbs with halo, positioned to match the trail food sources.
     const vec2 voices[4] = {vec2(0.24, 0.34), vec2(0.73, 0.30), vec2(0.52, 0.72), vec2(0.86, 0.74)};
     for (int i = 0; i < 4; i++) {
         vec2 c = vec2((voices[i].x - 0.5) * aspect, (0.5 - voices[i].y));
-        c += 0.018 * vec2(sin(t * 0.33 + float(i) * 1.7), cos(t * 0.41 + float(i) * 2.1));
+        c += (0.018 + 0.010 * aB) * vec2(sin(t * (0.33 + 0.4 * aM) + float(i) * 1.7), cos(t * (0.41 + 0.3 * aM) + float(i) * 2.1));
         float rr = length(p - c);
-        float beatPulse = 0.75 + 0.25 * sin(t * 2.5 + float(i) * 1.6);
-        vec3 oc = pal(0.25 + float(i) * 0.22);
-        col += oc * (exp(-rr * rr * 1250.0) * 2.1 + exp(-pow((rr - 0.045) * 48.0, 2.0)) * 0.75) * beatPulse;
-        col += vec3(1.0, 0.96, 0.9) * exp(-rr * rr * 5200.0) * 1.1;
+        float beatPulse = 0.75 + 0.25 * sin(t * (2.5 + 2.0 * aM) + float(i) * 1.6) + 0.35 * aBt;
+        vec3 oc = pal(0.25 + float(i) * 0.22 + 0.10 * aM);
+        col += oc * (exp(-rr * rr * (1250.0 - 350.0 * aB)) * (2.1 + 0.35 * aH) + exp(-pow((rr - (0.045 + 0.022 * aH)) * 48.0, 2.0)) * 0.75) * beatPulse;
+        col += vec3(1.0, 0.96, 0.9) * exp(-rr * rr * 5200.0) * (1.1 + 0.35 * aH);
     }
     // Spores / dust motes.
-    vec2 sc = uv * vec2(aspect * 80.0, 80.0) + vec2(t * 0.06, -t * 0.04);
+    vec2 sc = uv * vec2(aspect * 80.0, 80.0) + vec2(t * (0.06 + 0.10 * aM), -t * 0.04);
     float h = hash21(floor(sc));
-    col += pal(0.7) * step(0.965, h) * smoothstep(0.22, 0.0, length(fract(sc) - 0.5)) * (0.4 + 0.6 * sin(t * 2.0 + h * 90.0));
+    col += pal(0.7 + 0.1 * aH) * step(0.965 - 0.025 * aH, h) * smoothstep(0.22, 0.0, length(fract(sc) - 0.5))
+         * (0.4 + 0.6 * sin(t * (2.0 + 3.0 * aH) + h * 90.0)) * (1.0 + 0.6 * aH);
     col += (hash21(uv * 1000.0 + t) - 0.5) * 0.012;
+    col *= 0.95 + 0.08 * aB + 0.06 * aM + 0.05 * aH;
     return col;
 }
 
@@ -566,25 +594,29 @@ vec3 fxMycelial(vec2 p, vec2 uv, float t) {
 #if STAGE_EFFECT == 0 || STAGE_EFFECT == 12
 vec3 fxSplatBg(vec2 p, vec2 uv, float t) {
     float aspect = u.fx2.y;
-    float r = length(p);
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat();
+    float r = length(p) * (1.0 + 0.06 * aB);
     vec3 col = mix(pal(0.0) * 0.030, pal(0.02) * 0.010, smoothstep(0.0, 0.85, r));
-    col += pal(0.25) * 0.09 * exp(-r * r * 3.6);
-    col += pal(0.55) * 0.07 * (0.4 + 0.6 * fbm(p * 2.6 + t * 0.04 + 2.0)) * smoothstep(0.8, 0.15, r);
+    col += pal(0.25 + 0.12 * aM) * (0.09 + 0.04 * aB) * exp(-r * r * (3.6 - 1.0 * aB));
+    col += pal(0.55) * 0.07 * (0.4 + 0.6 * fbm(p * (2.6 + 0.8 * aM) + t * (0.04 + 0.06 * aM) + 2.0)) * smoothstep(0.8, 0.15, r) * (1.0 + 0.20 * aH);
     // Soft prism rings radiating behind the rosette.
     for (int k = 0; k < 3; k++) {
         float fk = float(k);
-        float ang = 0.25 * sin(t * 0.17 + fk * 2.1) + fk * 0.6;
+        float ang = 0.25 * sin(t * (0.17 + 0.45 * aM) + fk * 2.1) + fk * 0.6 + 0.25 * aM;
         vec2 q = rot2(ang) * p;
-        float ring = exp(-pow((length(q * vec2(1.0, 2.6)) - (0.44 + 0.07 * fk)) * 34.0, 2.0));
-        col += pal(0.28 + 0.28 * fk) * ring * 0.12 * smoothstep(0.85, 0.25, r);
+        float ringR = (0.44 + 0.07 * fk) * (1.0 + 0.16 * aB + 0.05 * aBt);
+        float ring = exp(-pow((length(q * vec2(1.0, 2.6)) - ringR) * (34.0 + 8.0 * aH), 2.0));
+        col += pal(0.28 + 0.28 * fk + 0.08 * aM) * ring * (0.12 + 0.10 * aH) * smoothstep(0.85, 0.25, r);
     }
     vec2 sc = uv * vec2(aspect * 120.0, 120.0);
     vec2 cid = floor(sc);
     float h = hash21(cid);
     vec2 off = (hash22(cid + 1.3) - 0.5) * 0.65;
-    col += mix(vec3(0.7, 0.85, 1.0), pal(0.85), step(0.5, h)) * step(0.958, h)
-           * smoothstep(0.18, 0.0, length(fract(sc) - 0.5 - off)) * (0.55 + 0.45 * sin(t * 2.0 + h * 80.0)) * (0.6 + 1.5 * h);
+    col += mix(vec3(0.7, 0.85, 1.0), pal(0.85), step(0.5, h)) * step(0.958 - 0.045 * aH, h)
+           * smoothstep(0.18 + 0.04 * aH, 0.0, length(fract(sc) - 0.5 - off))
+           * (0.55 + 0.45 * sin(t * (2.0 + 3.0 * aH) + h * 80.0)) * (0.6 + 1.5 * h) * (1.0 + 0.7 * aH);
     col *= 1.0 - 0.35 * pow(length((uv - 0.5) * vec2(1.05, 1.0)) * 1.35, 2.2);
+    col *= 0.95 + 0.08 * aB + 0.06 * aM + 0.05 * aH;
     return col;
 }
 
@@ -594,9 +626,10 @@ vec3 fxSplatBg(vec2 p, vec2 uv, float t) {
 // ---------------------------------------------------------------------------
 #if STAGE_EFFECT == 0 || STAGE_EFFECT == 13
 vec3 paintedSky(vec2 q, float t) {
-    float r = length(q);
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh();
+    float r = length(q) * (1.0 + 0.14 * aM + 0.05 * aB);
     float a = atan(q.y, q.x);
-    vec3 c = mix(pal(0.0) * 0.10, pal(0.22) * 0.42, smoothstep(0.75, 0.0, r));
+    vec3 c = mix(pal(0.0) * 0.10, pal(0.22 + 0.10 * aM) * 0.42, smoothstep(0.75, 0.0, r));
     c += pal(0.10) * 0.28 * fbm3(q * 3.2 + vec2(t * 0.035, 0.0));
     // Concentric painted strata.
     c += pal(0.48) * 0.38 * exp(-pow((r - 0.30) * 22.0, 2.0));
@@ -625,17 +658,20 @@ vec3 paintedSky(vec2 q, float t) {
     float hs = hash21(cell);
     vec2 f = fract(q * 78.0) - 0.5;
     vec2 off = (hash22(cell + 4.7) - 0.5) * 0.6;
-    c += mix(vec3(0.8, 0.9, 1.0), pal(0.95), step(0.5, hs)) * step(0.935, hs)
-         * smoothstep(0.16, 0.0, length(f - off)) * (0.55 + 0.45 * sin(t * 2.2 + hs * 80.0)) * 1.2;
+    c += mix(vec3(0.8, 0.9, 1.0), pal(0.95), step(0.5, hs)) * step(0.935 - 0.04 * aH, hs)
+         * smoothstep(0.16, 0.0, length(f - off)) * (0.55 + 0.45 * sin(t * (2.2 + 2.5 * aH) + hs * 80.0)) * 1.2;
+    c *= 0.92 + 0.14 * aB + 0.10 * aM + 0.08 * aH;
+    c += pal(0.55 + 0.2 * aM) * 0.05 * aH;
     return c;
 }
 
 // Lightweight sky variant for the dispersed red/blue image channels: keeps the rings,
 // petals, pearls and rays (which form the chromatic fringes) but omits fbm clouds and stars.
 vec3 paintedSkyCheap(vec2 q, float t) {
-    float r = length(q);
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh();
+    float r = length(q) * (1.0 + 0.14 * aM + 0.05 * aB);
     float a = atan(q.y, q.x);
-    vec3 c = mix(pal(0.0) * 0.10, pal(0.22) * 0.42, smoothstep(0.75, 0.0, r));
+    vec3 c = mix(pal(0.0) * 0.10, pal(0.22 + 0.10 * aM) * 0.42, smoothstep(0.75, 0.0, r));
     c += pal(0.48) * 0.38 * exp(-pow((r - 0.30) * 22.0, 2.0));
     c += pal(0.62) * 0.30 * exp(-pow((r - 0.60) * 17.0, 2.0));
     float p1 = 0.5 + 0.5 * cos(a * 12.0 + 0.8 * sin(r * 22.0 - t * 0.45) - t * 0.22);
@@ -651,17 +687,19 @@ vec3 paintedSkyCheap(vec2 q, float t) {
     c += pal(0.85) * exp(-r * r * 24.0) * 0.32;
     float rays = pow(0.5 + 0.5 * cos(a * 5.0 + r * 16.0 - t * 0.3), 8.0);
     c += pal(0.92) * rays * 0.35 * smoothstep(0.9, 0.2, r);
+    c *= 0.92 + 0.14 * aB + 0.10 * aM + 0.08 * aH;
     return c;
 }
 
 vec3 fxEinstein(vec2 p, vec2 uv, float t) {
     float aspect = u.fx2.y;
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat();
     // Lens centre follows the pointer (wand ray) or drifts gently.
     vec2 ptr = (u.pointer.xy - 0.5) * vec2(aspect, -1.0);
-    vec2 drift = vec2(0.055 * sin(t * 0.21), 0.035 * cos(t * 0.17));
+    vec2 drift = vec2(0.055 * sin(t * (0.21 + 0.35 * aM)), 0.035 * cos(t * 0.17)) + 0.025 * aB * vec2(sin(t * 1.1), cos(t * 0.9));
     vec2 lensC = drift + ptr * (0.22 + 0.40 * u.motion.w) + 0.02 * vec2(u.pointer.z, -u.pointer.w) * 4.0;
-    float thetaE = 0.155 + 0.040 * u.signals.y + 0.020 * sin(t * 0.4) + 0.035 * u.energies.x + 0.025 * u.fx.z;
-    float disp = 0.55 + 0.35 * sin(t * 0.19) + 0.30 * u.energies.w;
+    float thetaE = 0.155 + 0.040 * u.signals.y + 0.020 * sin(t * 0.4) + 0.035 * u.energies.x + 0.025 * u.fx.z + 0.095 * aB + 0.045 * aBt;
+    float disp = 0.55 + 0.35 * sin(t * (0.19 + 0.30 * aM)) + 0.30 * u.energies.w + 0.50 * aH;
     vec2 d = p - lensC;
     float r = length(d);
     float shadowR = thetaE * 0.33;
@@ -680,29 +718,31 @@ vec3 fxEinstein(vec2 p, vec2 uv, float t) {
     float inner = smoothstep(shadowR * 1.04, shadowR * 1.3, r) * smoothstep(thetaE * 1.02, thetaE * 0.7, r);
     col += pal(0.55) * inner * 0.10;
     // Photon ring + warm halo.
-    float ringW = thetaE * 0.022 + 0.0012;
+    float ringW = thetaE * 0.022 + 0.0012 + 0.0025 * aH;
     float ring = exp(-pow((r - shadowR * 1.13) / ringW, 2.0));
-    col += mix(pal(0.82), pal(0.98), 0.6) * ring * 2.3 * (0.85 + 0.25 * u.fx.z);
-    col += pal(0.78) * 0.28 * exp(-max(r - shadowR, 0.0) * 26.0);
-    col += pal(0.45) * 0.16 * exp(-pow((r - thetaE) / (thetaE * 0.045 + 0.002), 2.0));
+    col += mix(pal(0.82 + 0.10 * aM), pal(0.98), 0.6) * ring * 2.3 * (0.85 + 0.25 * u.fx.z) * (0.90 + 0.22 * aB + 0.16 * aH + 0.12 * aBt);
+    col += pal(0.78) * (0.28 + 0.09 * aB) * exp(-max(r - shadowR, 0.0) * 26.0);
+    col += pal(0.45 + 0.12 * aM) * (0.16 + 0.06 * aH) * exp(-pow((r - thetaE) / (thetaE * 0.045 + 0.002), 2.0));
     // Accretion stream: sheared elliptical ribbon orbiting the shadow.
-    vec2 sp = rot2(0.42 - t * 0.16) * d;
-    float er = length(sp * vec2(1.0, 3.25)) - thetaE * 1.62;
-    float streamBand = exp(-pow(er / (thetaE * 0.105 + 0.003), 2.0));
+    vec2 sp = rot2(0.42 - t * (0.16 + 0.38 * aM) + 0.25 * aM) * d;
+    float er = length(sp * vec2(1.0, 3.25 - 0.35 * aH)) - thetaE * 1.62;
+    float streamBand = exp(-pow(er / (thetaE * (0.105 + 0.045 * aB) + 0.003), 2.0));
     float swA = atan(sp.y, sp.x);
-    float strands = 0.55 + 0.45 * fbm3(vec2(swA * 2.6 + t * 0.7, length(sp) * 16.0 - t * 1.35));
+    float strands = 0.55 + 0.45 * fbm3(vec2(swA * 2.6 + t * (0.7 + 0.5 * aM), length(sp) * 16.0 - t * (1.35 + 0.8 * aH)));
     float front = smoothstep(-0.55, 0.45, -sp.y - 0.2 * sp.x); // sheared arc appears to pass behind
-    col += pal(0.62) * streamBand * strands * 0.85 * (0.45 + 0.55 * front);
-    col += pal(0.96) * exp(-pow(er / (thetaE * 0.032 + 0.0015), 2.0)) * strands * 0.75 * (0.35 + 0.65 * front);
+    col += pal(0.62 + 0.10 * aM) * streamBand * strands * 0.85 * (0.45 + 0.55 * front) * (0.90 + 0.20 * aB + 0.14 * aH);
+    col += pal(0.96) * exp(-pow(er / (thetaE * 0.032 + 0.0015), 2.0)) * strands * 0.75 * (0.35 + 0.65 * front) * (0.85 + 0.35 * aH + 0.18 * aBt);
     // Darken the shadow core again after adding the halo/stream edge.
     col *= smoothstep(shadowR * 0.68, shadowR * 1.02, r) * 0.97 + 0.03;
     // Keep the shadow black but leave photon ring intact.
-    col += mix(pal(0.82), pal(0.98), 0.6) * ring * 1.8 * (0.85 + 0.25 * u.fx.z);
+    col += mix(pal(0.82), pal(0.98), 0.6) * ring * 1.8 * (0.85 + 0.25 * u.fx.z) * (0.90 + 0.18 * aB + 0.16 * aH);
     // Drifting star dust in front of the lensing plane.
-    vec2 sc = uv * vec2(aspect * 100.0, 100.0) + vec2(t * 0.03, t * 0.017);
+    vec2 sc = uv * vec2(aspect * 100.0, 100.0) + vec2(t * (0.03 + 0.05 * aM), t * 0.017);
     float h = hash21(floor(sc));
-    col += vec3(0.85, 0.92, 1.0) * step(0.972, h) * smoothstep(0.2, 0.0, length(fract(sc) - 0.5)) * (0.5 + 0.5 * sin(t * 2.5 + h * 90.0));
+    col += vec3(0.85, 0.92, 1.0) * step(0.972 - 0.025 * aH, h) * smoothstep(0.2, 0.0, length(fract(sc) - 0.5))
+         * (0.5 + 0.5 * sin(t * (2.5 + 3.0 * aH) + h * 90.0)) * (1.0 + 0.7 * aH);
     col *= 1.0 - 0.24 * pow(length((uv - 0.5) * vec2(1.04, 1.0)) * 1.3, 2.2);
+    col *= 0.95 + 0.08 * aB + 0.06 * aM + 0.05 * aH;
     return col;
 }
 
@@ -712,40 +752,42 @@ vec3 fxEinstein(vec2 p, vec2 uv, float t) {
 // ---------------------------------------------------------------------------
 #if STAGE_EFFECT == 0 || STAGE_EFFECT == 14
 vec3 pzFar(vec2 q, float t) {
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh();
     float horizon = -0.12;
-    vec3 col = mix(pal(0.30) * 0.75, pal(0.08) * 0.55, smoothstep(horizon, 0.50, q.y));
-    float c1 = fbm3(q * 2.4 + vec2(t * 0.03, 0.0) + vec2(3.1, 1.2));
+    vec3 col = mix(pal(0.30 + 0.08 * aM) * 0.75, pal(0.08) * 0.55, smoothstep(horizon, 0.50, q.y));
+    float c1 = fbm3(q * (2.4 + 0.5 * aH) + vec2(t * (0.03 + 0.05 * aM), 0.0) + vec2(3.1, 1.2));
     col += pal(0.42) * 0.40 * smoothstep(0.42, 0.74, c1) * smoothstep(horizon, 0.1, q.y);
     col += pal(0.75) * 0.24 * smoothstep(0.50, 0.82, c1) * smoothstep(horizon, 0.2, q.y);
     // Sun mandala.
     vec2 sp = q - vec2(0.23, 0.19);
     float sr = length(sp);
     float sa = atan(sp.y, sp.x);
-    col += pal(0.98) * (exp(-sr * sr * 55.0) * 1.5 + exp(-pow((sr - 0.07) * 40.0, 2.0)) * 0.8);
-    col += pal(0.88) * (0.5 + 0.5 * cos(sa * 16.0 + t * 0.2)) * exp(-pow((sr - 0.125) * 38.0, 2.0)) * 1.1;
-    col += pal(0.72) * exp(-pow((sr - 0.175) * 28.0, 2.0)) * 0.45;
+    col += pal(0.98) * (exp(-sr * sr * (55.0 - 15.0 * aB)) * (1.5 + 0.35 * aB) + exp(-pow((sr - 0.07) * 40.0, 2.0)) * 0.8);
+    col += pal(0.88) * (0.5 + 0.5 * cos(sa * 16.0 + t * (0.2 + 0.5 * aM))) * exp(-pow((sr - 0.125) * 38.0, 2.0)) * 1.1 * (1.0 + 0.20 * aH);
+    col += pal(0.72) * exp(-pow((sr - 0.175) * 28.0, 2.0)) * 0.45 * (1.0 + 0.20 * aB);
     // Layered ridge line and shimmering foreground lake.
     float ridge = horizon + 0.055 * sin(q.x * 3.6 + 0.6) + 0.028 * sin(q.x * 9.0 + 1.2)
                 + 0.045 * (fbm3(vec2(q.x * 4.6 + t * 0.02, 1.7)) - 0.5);
     if (q.y < ridge) {
         float d = ridge - q.y;
         vec3 water = mix(pal(0.0) * 0.12, pal(0.30) * 0.65, smoothstep(0.0, 0.36, d));
-        float gl = fbm3(vec2(q.x * 4.2 + t * 0.045, q.y * 20.0 - t * 0.10));
-        water += pal(0.62) * 0.38 * smoothstep(0.52, 0.80, gl);
-        water += pal(0.98) * 0.50 * exp(-pow((q.x - 0.23) * 7.0, 2.0)) * (0.45 + 0.55 * sin(q.y * 90.0 - t * 3.0 + q.x * 20.0)) * exp(-d * 2.6);
-        water += pal(0.95) * 0.55 * exp(-d * 34.0);
+        float gl = fbm3(vec2(q.x * 4.2 + t * (0.045 + 0.05 * aH), q.y * 20.0 - t * (0.10 + 0.08 * aM)));
+        water += pal(0.62) * 0.38 * smoothstep(0.52, 0.80, gl) * (1.0 + 0.18 * aH);
+        water += pal(0.98) * 0.50 * exp(-pow((q.x - 0.23) * 7.0, 2.0)) * (0.45 + 0.55 * sin(q.y * 90.0 - t * (3.0 + 2.5 * aM) + q.x * 20.0)) * exp(-d * 2.6) * (1.0 + 0.25 * aB + 0.18 * aH);
+        water += pal(0.95) * 0.55 * exp(-d * 34.0) * (1.0 + 0.20 * aB);
         col = water;
     }
     return col;
 }
 
 vec4 pzMid(vec2 q, float t) {
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh();
     vec3 col = vec3(0.0);
     float alpha = 0.0;
     // Floating islands.
     for (int i = 0; i < 3; i++) {
         float fi = float(i);
-        vec2 c = vec2(-0.52 + 0.44 * fi, -0.03 + 0.05 * sin(t * 0.3 + fi * 2.1));
+        vec2 c = vec2(-0.52 + 0.44 * fi, -0.03 + 0.05 * sin(t * (0.3 + 0.4 * aM) + fi * 2.1) + 0.025 * aB * sin(t * 1.0 + fi));
         vec2 d = q - c;
         float top = -0.035 * (1.0 - smoothstep(0.0, 0.14, abs(d.x))) + 0.012 * sin(d.x * 42.0);
         float m = smoothstep(0.012, -0.004, abs(d.x) - (0.10 + 0.025 * fi)) * smoothstep(0.004, -0.004, d.y - top) * smoothstep(-0.20, -0.11, d.y + 0.14 * abs(d.x));
@@ -760,12 +802,12 @@ vec4 pzMid(vec2 q, float t) {
     float a = atan(rq.y, rq.x);
     float petals = 0.5 + 0.5 * cos(a * 8.0 + 0.25 * sin(t * 0.3));
     float petals2 = 0.5 + 0.5 * cos(a * 12.0 - t * 0.12 + 0.6);
-    float rings = exp(-pow((r - (0.085 + 0.085 * petals)) * 26.0, 2.0));
-    rings += 0.85 * exp(-pow((r - (0.205 + 0.065 * petals2)) * 21.0, 2.0));
-    rings += 0.55 * exp(-pow((r - 0.265) * 36.0, 2.0));
-    vec3 rc = mix(pal(0.35), pal(0.80), smoothstep(0.12, 0.62, r)) * 1.55;
-    rc += pal(0.98) * exp(-r * r * 95.0) * 1.6;
-    rc *= 1.0 + 0.22 * sin(t * 1.3);
+    float rings = exp(-pow((r - (0.085 + 0.085 * petals + 0.025 * aB)) * 26.0, 2.0));
+    rings += 0.85 * exp(-pow((r - (0.205 + 0.065 * petals2 + 0.035 * aB)) * 21.0, 2.0));
+    rings += 0.55 * exp(-pow((r - (0.265 + 0.04 * aB)) * 36.0, 2.0));
+    vec3 rc = mix(pal(0.35 + 0.10 * aM), pal(0.80), smoothstep(0.12, 0.62, r)) * 1.55 * (1.0 + 0.10 * aH);
+    rc += pal(0.98) * exp(-r * r * 95.0) * 1.6 * (1.0 + 0.18 * aB);
+    rc *= 1.0 + 0.22 * sin(t * (1.3 + 0.8 * aM)) + 0.08 * aH;
     rc += pal(0.94) * 0.6 * smoothstep(0.95, 1.0, 0.5 + 0.5 * cos(a * 24.0)) * exp(-pow((r - 0.16) * 42.0, 2.0));
     float ra = clamp(rings * 0.92, 0.0, 1.0);
     col = mix(col, rc, ra);
@@ -774,10 +816,10 @@ vec4 pzMid(vec2 q, float t) {
     for (int k = 0; k < 2; k++) {
         float fk = float(k);
         float xx = q.x * 2.0 - (-0.35 + 0.55 * fk);
-        float yy = (0.095 - 0.17 * fk) + 0.125 * sin(xx * 2.6 + t * 0.35 + fk * 2.0) + 0.05 * sin(xx * 5.0 - t * 0.5 + fk);
-        float band = exp(-pow((q.y - yy + 0.08 * sin(xx * 1.7 + fk)) * 58.0, 2.0));
+        float yy = (0.095 - 0.17 * fk) + 0.125 * (1.0 + 0.25 * aM) * sin(xx * 2.6 + t * (0.35 + 0.5 * aM) + fk * 2.0) + 0.05 * sin(xx * 5.0 - t * 0.5 + fk);
+        float band = exp(-pow((q.y - yy + 0.08 * sin(xx * 1.7 + fk)) * (58.0 - 12.0 * aH), 2.0));
         band *= smoothstep(-0.68, -0.35, q.x) * smoothstep(0.72, 0.35, q.x);
-        vec3 rbc = palCyc(0.68 + 0.25 * fk + 0.12 * sin(xx * 3.0 + t * 0.4)) * 1.55;
+        vec3 rbc = palCyc(0.68 + 0.25 * fk + 0.12 * sin(xx * 3.0 + t * (0.4 + 0.4 * aM)) + 0.10 * aM) * 1.55 * (1.0 + 0.14 * aH);
         col = mix(col, rbc, band * 0.88);
         alpha = max(alpha, band * 0.88);
     }
@@ -786,12 +828,13 @@ vec4 pzMid(vec2 q, float t) {
         float fi = float(i);
         vec2 oc = vec2(-0.42 + 0.27 * fi, 0.205 - 0.075 * mod(fi, 2.0) + 0.035 * sin(t * 0.5 + fi * 1.7));
         float orr = length(q - oc);
-        col += pal(0.38 + 0.2 * fi) * (exp(-orr * orr * 520.0) * 1.5 + exp(-pow((orr - 0.032) * 62.0, 2.0)) * 0.75);
+        col += pal(0.38 + 0.2 * fi + 0.1 * aM) * (exp(-orr * orr * (520.0 - 120.0 * aB)) * 1.5 + exp(-pow((orr - (0.032 + 0.010 * aH)) * 62.0, 2.0)) * 0.75) * (1.0 + 0.18 * aH);
     }
     return vec4(col, alpha);
 }
 
 vec4 pzNearSample(vec2 q, float t) {
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh();
     vec3 col = vec3(0.0);
     float alpha = 0.0;
     // Two large foreground petals / leaves sweeping in from opposite corners.
@@ -804,13 +847,13 @@ vec4 pzNearSample(vec2 q, float t) {
         float tAlong = abs(d.x);
         // Leaf silhouette: pointed tip, gentle S-curve and a rounded body.
         d.y += 0.060 * sin(tAlong * 9.0 - t * 0.25 + fi * 1.3) * smoothstep(0.0, 0.20, tAlong);
-        float w = 0.088 * sin(3.14159 * clamp(tAlong / 0.46, 0.0, 1.0) * 0.92 + 0.12) * (1.0 - smoothstep(0.24, 0.46, tAlong)) + 0.004;
+        float w = 0.088 * (1.0 + 0.18 * aB) * sin(3.14159 * clamp(tAlong / (0.46 + 0.06 * aH), 0.0, 1.0) * 0.92 + 0.12) * (1.0 - smoothstep(0.24, 0.46 + 0.06 * aH, tAlong)) + 0.004;
         float petal = smoothstep(0.026, 0.004, abs(d.y) - w) * step(tAlong, 0.46);
         // Soft glowing vein down the centre (keeps the leaf readable as a stylised petal).
         float vein = smoothstep(0.010, 0.0, abs(d.y + 0.018 * sin(tAlong * 16.0 + fi + t * 0.4))) * 0.75;
         petal *= 1.0 - vein;
-        vec3 pc = mix(pal(0.50), pal(0.96), smoothstep(-0.28, 0.25, d.x + d.y)) * 1.08;
-        pc *= 0.78 + 0.30 * sin(d.x * 32.0 + fi * 2.0);
+        vec3 pc = mix(pal(0.50 + 0.10 * aM), pal(0.96), smoothstep(-0.28, 0.25, d.x + d.y)) * 1.08 * (0.92 + 0.14 * aB + 0.10 * aH);
+        pc *= 0.78 + 0.30 * sin(d.x * 32.0 + fi * 2.0 + 3.0 * aM);
         col = mix(col, pc, petal);
         alpha = max(alpha, petal);
     }
@@ -819,9 +862,9 @@ vec4 pzNearSample(vec2 q, float t) {
         float fi = float(i);
         vec2 c = vec2(-0.68 + 0.45 * fi + 0.045 * sin(t * 0.21 + fi * 1.3), (mod(fi, 2.0) < 0.5 ? 0.35 : -0.35) + 0.055 * cos(t * 0.27 + fi * 2.0));
         float rr = length(q - c);
-        float rad = 0.040 + 0.018 * sin(fi * 2.1);
-        float b = smoothstep(rad, rad * 0.86, rr) * (0.25 + 0.34 * smoothstep(rad * 0.82, rad * 0.25, rr));
-        vec3 bc = pal(0.48 + 0.11 * fi) * 1.35;
+        float rad = (0.040 + 0.018 * sin(fi * 2.1)) * (1.0 + 0.45 * aH + 0.15 * aB);
+        float b = smoothstep(rad, rad * 0.86, rr) * (0.25 + 0.34 * smoothstep(rad * 0.82, rad * 0.25, rr)) * (1.0 + 0.18 * aH);
+        vec3 bc = pal(0.48 + 0.11 * fi + 0.08 * aM) * 1.35 * (1.0 + 0.10 * aB);
         col = mix(col, bc, b);
         alpha = max(alpha, b);
     }
@@ -842,38 +885,42 @@ vec3 pzScene(vec2 p, float vt, float focusFocus, float t, float mainAperture) {
     col = mix(col, nearC2.rgb, nearC2.a);
     // Subtle lenticular sheen.
     col *= 1.0 + 0.05 * sin(p.x * 180.0 + vt * 10.0);
+    col *= 0.92 + 0.12 * bandBass() + 0.08 * bandMid() + 0.08 * bandHigh();
     return col;
 }
 
 vec3 fxParallax(vec2 pFull, vec2 uv, float t) {
     float aspect = u.fx2.y;
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat();
     float stripH = 0.145;
     float mainBottom = 1.0 - stripH;
     vec3 col;
     if (uv.y < mainBottom) {
         // Main refocused view in the upper region.
         vec2 muv = vec2(uv.x, uv.y / mainBottom);
-        vec2 mp = vec2((muv.x - 0.5) * aspect, (0.5 - muv.y) * 0.86);
-        float vt = clamp((u.pointer.x - 0.5) * 1.7 + 0.10 * sin(t * 0.23) + 0.30 * u.motion.z * sin(t * 0.5) + (u.energies.z - 0.3) * 0.25, -1.0, 1.0);
-        float focusWave = 0.5 + 0.5 * sin(t * 0.31);
-        float aperture = 0.05 + 0.07 * focusWave + 0.05 * u.energies.y;
+        vec2 mp = vec2((muv.x - 0.5) * aspect, (0.5 - muv.y) * 0.86) * (1.0 + 0.10 * aB + 0.04 * aBt);
+        float vt = clamp((u.pointer.x - 0.5) * 1.7 + 0.10 * sin(t * (0.23 + 0.35 * aM)) + 0.30 * u.motion.z * sin(t * 0.5) + (u.energies.z - 0.3) * 0.25
+                         + 0.55 * aB * sin(t * (1.0 + 0.5 * aM)) + 0.28 * aM, -1.0, 1.0);
+        float focusWave = 0.5 + 0.5 * sin(t * (0.31 + 0.40 * aM) + aM);
+        float aperture = clamp(0.05 + 0.07 * focusWave + 0.05 * u.energies.y + 0.14 * aB + 0.09 * aH, 0.02, 0.40);
         col = pzScene(mp, vt, focusWave, t, aperture);
+        col += pal(0.65 + 0.2 * aM) * 0.06 * aH * smoothstep(0.05, 0.0, min(muv.x, 1.0 - muv.x)) * smoothstep(0.05, 0.0, min(muv.y, 1.0 - muv.y));
         // Soft darkening towards frame edges.
         col *= 1.0 - 0.22 * pow(length((muv - 0.5) * vec2(1.03, 1.0)) * 1.35, 2.2);
         // Divider bar with gold accent.
         float edge = smoothstep(mainBottom - 0.055, mainBottom, uv.y);
         col = mix(col, vec3(0.006, 0.006, 0.014), edge);
-        col += pal(0.80) * exp(-abs(uv.y - (mainBottom - 0.001)) * 520.0) * 0.8;
+        col += pal(0.80 + 0.1 * aM) * exp(-abs(uv.y - (mainBottom - 0.001)) * 520.0) * (0.8 + 0.5 * aB + 0.35 * aBt);
     } else {
         // 8-view parallax filmstrip along the bottom.
         float lv = (uv.y - mainBottom) / stripH;
-        float cu = uv.x * 8.0;
+        float cu = uv.x * 8.0 + 0.12 * aH * sin(t * 1.8) + 0.06 * aM;
         int ci = int(floor(cu));
         ci = clamp(ci, 0, 7);
         vec2 cellUv = vec2(fract(cu), lv);
         float cellAspect = aspect / 8.0 / stripH;
         vec2 cp = vec2((cellUv.x - 0.5) * cellAspect * 0.50, (0.5 - cellUv.y) * 0.50);
-        float vt = (float(ci) / 7.0 * 2.0 - 1.0) * 0.95 + 0.08 * sin(t * 0.3);
+        float vt = clamp((float(ci) / 7.0 * 2.0 - 1.0) * 0.95 + 0.08 * sin(t * (0.3 + 0.4 * aM)) + 0.28 * aB * sin(t * 1.2 + float(ci)), -1.5, 1.5);
         // Consistent light-field semantics: shift layers by view offset without blur.
         vec3 far = pzFar(cp + vec2(-vt * 0.12 * 0.22, 0.0), t);
         vec4 mid = pzMid(cp + vec2(-vt * 0.52 * 0.28, 0.0), t);
@@ -884,11 +931,12 @@ vec3 fxParallax(vec2 pFull, vec2 uv, float t) {
         float border = smoothstep(0.0, 0.03, cellUv.x) * smoothstep(1.0, 0.97, cellUv.x);
         col *= 0.55 + 0.45 * border;
         col *= 0.85 + 0.25 * smoothstep(0.0, 0.25, lv);
-        float vline = exp(-min(fract(cu), 1.0 - fract(cu)) * 600.0);
-        col += pal(0.82) * exp(-abs(uv.y - mainBottom) * 520.0) * 0.7;
+        col *= 0.92 + 0.14 * aM + 0.12 * aH + 0.08 * aB;
+        float vline = exp(-min(fract(cu), 1.0 - fract(cu)) * (600.0 + 160.0 * aH));
+        col += pal(0.82 + 0.1 * aM) * exp(-abs(uv.y - mainBottom) * 520.0) * (0.7 + 0.35 * aB + 0.3 * aBt);
         // Highlight frame around the active view.
         int activeIdx = clamp(int(floor(((u.pointer.x - 0.5) * 2.0 * 0.5 + 0.5) * 8.0)), 0, 7);
-        if (ci == activeIdx) col += pal(0.85) * 0.08 * smoothstep(0.08, 0.0, min(cellUv.x, 1.0 - cellUv.x) - 0.04);
+        if (ci == activeIdx) col += pal(0.85) * (0.08 + 0.12 * aH + 0.10 * aBt) * smoothstep(0.08, 0.0, min(cellUv.x, 1.0 - cellUv.x) - 0.04);
     }
     return col;
 }
@@ -982,35 +1030,37 @@ vec3 dwContent(vec2 q, float t) {
 
 vec3 fxDreamweave(vec2 p, vec2 uv, float t) {
     float aspect = u.fx2.y;
-    // Style strength: slow breath plus touch-drag control (vertical drag = more dream).
-    float style = clamp(0.66 + 0.20 * sin(t * 0.27) + 0.22 * (u.pointer.y - 0.5) * 2.0 * (0.3 + 0.7 * u.motion.w)
-                        + 0.25 * (u.motion.z - 0.2), 0.38, 1.0);
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat();
+    // Style strength: touch drag + mid boost dream blend; bass widens the swirl.
+    float style = clamp(0.66 + 0.20 * sin(t * (0.27 + 0.30 * aM)) + 0.22 * (u.pointer.y - 0.5) * 2.0 * (0.3 + 0.7 * u.motion.w)
+                        + 0.25 * (u.motion.z - 0.2) + 0.14 * aM + 0.14 * aB * sin(t * 0.8), 0.38, 1.0);
     vec2 q = p;
     // Two passes of swirl warp + domain flow.
     for (int i = 0; i < 2; i++) {
         float fi = float(i);
         vec2 d = q - vec2(0.05, 0.01);
         float r = length(d);
-        float ang = style * (0.46 + 0.20 * fi) * exp(-r * r * 1.25) + 0.14 * style * sin(q.x * 6.0 + q.y * 4.0 + t * 0.16 + fi);
+        float ang = style * (0.46 + 0.20 * fi + 0.24 * aB + 0.16 * aH) * exp(-r * r * 1.25)
+                  + 0.14 * style * sin(q.x * 6.0 + q.y * 4.0 + t * (0.16 + 0.28 * aM) + fi);
         q = vec2(0.05, 0.01) + rot2(ang) * d;
-        q += style * 0.034 * vec2(sin(q.y * 11.0 + t * 0.25 + fi), cos(q.x * 9.0 - t * 0.22 + fi));
+        q += style * (0.034 + 0.022 * aH) * vec2(sin(q.y * 11.0 + t * (0.25 + 0.35 * aM) + fi), cos(q.x * 9.0 - t * 0.22 + fi));
     }
     vec3 clean = dwContent(p, t);
     vec3 warped = dwContent(q, t);
     float L = luma(warped);
     // Jewel palette transfer.
-    vec3 jewel = pal(0.08 + 0.86 * smoothstep(0.04, 0.72, L)) * (0.50 + 0.90 * L);
+    vec3 jewel = pal(0.08 + 0.10 * aH + 0.86 * smoothstep(0.04, 0.72, L)) * (0.50 + 0.90 * L) * (0.92 + 0.16 * aB + 0.08 * aM + 0.08 * aBt);
     vec3 chroma = warped - vec3(L);
     jewel += chroma * 0.42;
     // Structure lock: clean edges re-enter the dream as a glow between the two samples.
     float edge = clamp(length(clean - warped) * 2.2 + length(clean - warped) * 0.9, 0.0, 1.6);
     vec3 styl = jewel;
     // Ornamental swirl strokes following the flow field.
-    float flow = fbm3(q * 3.4 + vec2(t * 0.05, -t * 0.04));
-    float swirl = sin((q.x * 0.8 + q.y * 1.1) * 15.0 + flow * 16.0 + length(q) * 14.0 - t * 0.30);
-    float strokes = smoothstep(0.88, 0.995, 0.5 + 0.5 * swirl);
+    float flow = fbm3(q * 3.4 + vec2(t * (0.05 + 0.08 * aM), -t * 0.04));
+    float swirl = sin((q.x * 0.8 + q.y * 1.1) * (15.0 + 4.0 * aH) + flow * 16.0 + length(q) * 14.0 - t * (0.30 + 0.55 * aM));
+    float strokes = smoothstep(0.88 - 0.04 * aH, 0.995, 0.5 + 0.5 * swirl);
     float maskR = smoothstep(0.10, 0.35, L) * smoothstep(0.80, 0.30, length(q * vec2(0.85, 1.0)));
-    styl += mix(pal(0.72), pal(0.98), flow) * strokes * 0.48 * maskR;
+    styl += mix(pal(0.72 + 0.1 * aM), pal(0.98), flow) * strokes * (0.48 + 0.20 * aH + 0.12 * aBt) * maskR;
     // Irises / rosettes around sampled points.
     vec2 ic = q * 13.5 + vec2(1.3, 2.7);
     vec2 iid = floor(ic);
@@ -1020,28 +1070,29 @@ vec3 fxDreamweave(vec2 p, vec2 uv, float t) {
     float ia = atan(ifc.y, ifc.x);
     float rose = exp(-pow((ir - 0.19 - 0.065 * cos(5.0 * ia + ih * 9.0 + t * 0.3)) * 26.0, 2.0));
     rose += exp(-ir * ir * 900.0) * 1.5;
-    float irisMask = step(0.84, ih) * smoothstep(0.40, 0.22, ir);
-    styl = mix(styl, pal(0.55 + 0.4 * ih) * 1.8, rose * irisMask * 0.9);
+    float irisMask = step(0.84 - 0.04 * aH, ih) * smoothstep(0.40, 0.22, ir);
+    styl = mix(styl, pal(0.55 + 0.4 * ih + 0.1 * aM) * 1.8 * (1.0 + 0.15 * aB), rose * irisMask * (0.9 + 0.15 * aH));
     // Star flecks.
     vec2 sc = q * vec2(aspect * 54.0, 54.0);
     vec2 sid = floor(sc);
     float sh = hash21(sid + 3.1);
     vec2 sf = fract(sc) - 0.5;
-    float star = step(0.90, sh) * (exp(-abs(sf.x) * 34.0) * exp(-abs(sf.y) * 6.0) + exp(-abs(sf.y) * 34.0) * exp(-abs(sf.x) * 6.0));
-    styl += mix(vec3(1.0, 0.95, 0.85), pal(0.9), 0.5) * star * (0.55 + 0.45 * sin(t * 2.0 + sh * 70.0)) * 0.9;
+    float star = step(0.90 - 0.035 * aH, sh) * (exp(-abs(sf.x) * 34.0) * exp(-abs(sf.y) * 6.0) + exp(-abs(sf.y) * 34.0) * exp(-abs(sf.x) * 6.0));
+    styl += mix(vec3(1.0, 0.95, 0.85), pal(0.9), 0.5) * star * (0.55 + 0.45 * sin(t * (2.0 + 3.0 * aH) + sh * 70.0)) * 0.9 * (1.0 + 0.6 * aH);
     // Edge glow and tonal bands preserved from the clean scene.
-    styl += mix(pal(0.92), vec3(0.8, 0.95, 1.0), 0.35) * edge * 0.55;
+    styl += mix(pal(0.92), vec3(0.8, 0.95, 1.0), 0.35) * edge * (0.55 + 0.24 * aH + 0.10 * aB);
     styl *= 0.86 + 0.20 * hash21(floor(p * 70.0) + floor(t * 3.0));
     // Blend clean -> dream.
     float blend = smoothstep(0.20, 0.92, style);
     vec3 col = mix(clean, styl, blend);
     // Dreamy veil and glow.
-    col += pal(0.88) * 0.10 * smoothstep(0.55, 0.90, flow) * blend;
+    col += pal(0.88) * (0.10 + 0.04 * aM) * smoothstep(0.55, 0.90, flow) * blend;
     col *= 1.0 - 0.30 * pow(length((uv - 0.5) * vec2(1.05, 1.0)) * 1.35, 2.25);
     col += (hash21(uv * 950.0 + t) - 0.5) * 0.015;
     // Style meter ticks at the top-left edge (subtle visual feedback while dragging).
     float meter = step(vUv.x, style * 0.16) * step(vUv.y, 0.012) * smoothstep(0.006, 0.002, abs(vUv.y - 0.006));
-    col += pal(0.9) * meter * 0.4 * step(0.02, u.motion.w + 0.03);
+    col += pal(0.9) * meter * (0.4 + 0.15 * aM) * step(0.02, u.motion.w + 0.03);
+    col *= 0.93 + 0.14 * aB + 0.10 * aM + 0.08 * aH;
     return col;
 }
 
@@ -1051,26 +1102,28 @@ vec3 fxDreamweave(vec2 p, vec2 uv, float t) {
 // ---------------------------------------------------------------------------
 #if STAGE_EFFECT == 0 || STAGE_EFFECT == 16
 float chladniCombined(vec2 xy, float t) {
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh();
     float z1 = cos(1.0 * MD_PI * xy.x) * cos(5.0 * MD_PI * xy.y) - cos(5.0 * MD_PI * xy.x) * cos(1.0 * MD_PI * xy.y);
     float z2 = cos(2.0 * MD_PI * xy.x) * cos(5.0 * MD_PI * xy.y) - cos(5.0 * MD_PI * xy.x) * cos(2.0 * MD_PI * xy.y);
     float z3 = cos(3.0 * MD_PI * xy.x) * cos(6.0 * MD_PI * xy.y) - cos(6.0 * MD_PI * xy.x) * cos(3.0 * MD_PI * xy.y);
-    return 0.45 * z1 + 0.35 * sin(t * 0.35) * z2 + 0.30 * z3;
+    return (0.45 + 0.55 * aB) * z1 + (0.35 * sin(t * (0.35 + 0.4 * aM)) + 0.45 * aM) * z2 + (0.30 + 0.55 * aH) * z3;
 }
 
 vec3 fxAurora(vec2 p, vec2 uv, float t) {
     float aspect = u.fx2.y;
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aBt = bandBeat(), aLv = bandLevel();
     // 1. Distant ink clouds (Chromatic Breath, dimmed as a backdrop).
     vec3 col = chromaticBreath(p, uv, t, 0.46);
     // 2. Turing Bloom aura behind the canopy.
-    vec2 auv = p * 0.95 + vec2(0.5, 0.47) + vec2(0.04 * sin(t * 0.11), 0.03 * cos(t * 0.09));
-    float B = texture(uTex0, auv).g;
-    float ar = length(p - vec2(0.0, 0.04));
+    vec2 auv = p * (0.95 + 0.14 * aB + 0.04 * aBt) + vec2(0.5, 0.47) + vec2(0.04 * sin(t * (0.11 + 0.3 * aM)), 0.03 * cos(t * 0.09)) + vec2(0.03 * aM, 0.02 * aH);
+    float B = clamp(texture(uTex0, auv).g * (0.86 + 0.32 * aB + 0.18 * aM) + 0.05 * aH, 0.0, 1.25);
+    float ar = length(p * (1.0 + 0.10 * aB) - vec2(0.0, 0.04));
     float aa = atan(p.y - 0.04, p.x);
-    float lobe = 0.55 + 0.45 * pow(0.5 + 0.5 * cos(aa * 8.0 + 0.3 * sin(t * 0.25)), 1.4);
-    float aura = smoothstep(0.58, 0.10, ar) * (0.25 + 0.75 * lobe) * smoothstep(0.05, 0.65, B);
-    vec3 auraCol = mix(pal(0.42), pal(0.92), smoothstep(0.2, 1.0, B));
-    auraCol += pal(0.98) * pow(clamp(1.0 - abs(B - 0.36) * 3.0, 0.0, 1.0), 3.0) * 0.7;
-    col += auraCol * aura * 0.56;
+    float lobe = 0.55 + 0.45 * pow(0.5 + 0.5 * cos(aa * (8.0 + 2.0 * aM) + 0.3 * sin(t * 0.25) + 1.0 * aM), 1.4);
+    float aura = smoothstep(0.58 + 0.10 * aB, 0.10, ar) * (0.25 + 0.75 * lobe) * smoothstep(0.05, 0.65, B);
+    vec3 auraCol = mix(pal(0.42 + 0.10 * aM), pal(0.92), smoothstep(0.2, 1.0, B));
+    auraCol += pal(0.98) * pow(clamp(1.0 - abs(B - (0.36 + 0.08 * aB)) * 3.0, 0.0, 1.0), 3.0) * (0.7 + 0.5 * aH);
+    col += auraCol * aura * (0.56 + 0.12 * aH + 0.07 * aLv) * (0.90 + 0.15 * aM);
     // 3. Cymatic stage in perspective at the bottom.
     vec2 cp = p - vec2(0.0, -0.315);
     float cr = length(cp / vec2(0.47, 0.125));
@@ -1079,11 +1132,13 @@ vec3 fxAurora(vec2 p, vec2 uv, float t) {
         vec2 xy = cq * 0.82;
         // Perspective warp narrows further away.
         xy.x *= 1.0 / (1.0 + 0.25 * cq.y);
+        xy *= (1.0 + 0.10 * aB + 0.04 * aBt);
         float z = chladniCombined(xy, t);
-        float lines = exp(-abs(z) * 24.0);
-        vec3 stage = mix(pal(0.82), pal(0.95), 0.4) * lines * (0.75 + 0.5 * u.fx.z);
-        stage += pal(0.55) * 0.32 * exp(-pow((length(cq) - 0.93) * 24.0, 2.0));
-        stage += pal(0.38) * 0.30 * exp(-length(cq) * 3.2);
+        float lines = exp(-abs(z) * (24.0 + 6.0 * aH));
+        vec3 stage = mix(pal(0.82 + 0.08 * aM), pal(0.95), 0.4) * lines * (0.75 + 0.5 * u.fx.z + 0.4 * aBt);
+        stage += pal(0.55) * 0.32 * exp(-pow((length(cq) - (0.93 + 0.08 * aB)) * 24.0, 2.0));
+        stage += pal(0.38) * (0.30 + 0.20 * aH) * exp(-length(cq) * 3.2);
+        stage *= 0.92 + 0.14 * aB + 0.10 * aM + 0.10 * aH;
         // Sand-like glitter.
         vec2 gcell = cq * 80.0;
         float gh = hash21(floor(gcell) + 4.0);
@@ -1098,19 +1153,20 @@ vec3 fxAurora(vec2 p, vec2 uv, float t) {
     float trHalo = 0.25 * (texture(uTex1, muv + vec2(0.012, 0.0)).r + texture(uTex1, muv - vec2(0.012, 0.0)).r
                          + texture(uTex1, muv + vec2(0.0, 0.02)).r + texture(uTex1, muv - vec2(0.0, 0.02)).r);
     float fade = smoothstep(0.60, 0.72, uv.y) * smoothstep(1.0, 0.92, uv.y);
-    float vv = smoothstep(0.08, 0.88, tr);
-    vec3 veinCol = mix(pal(0.26) * 0.55, pal(0.88), smoothstep(0.20, 0.80, vv));
-    col += veinCol * smoothstep(0.14, 0.62, vv) * fade * (0.72 + 0.30 * sin(t * 2.8 - tr * 18.0 + p.x * 8.0));
-    col += pal(0.90) * max(trHalo - tr * 0.35, 0.0) * fade * 0.55;
+    float vv = smoothstep(0.08 - 0.04 * aB, 0.88, tr + 0.05 * aB);
+    vec3 veinCol = mix(pal(0.26 + 0.08 * aM) * 0.55, pal(0.88), smoothstep(0.20, 0.80, vv));
+    col += veinCol * smoothstep(0.14, 0.62, vv) * fade * (0.72 + 0.30 * sin(t * (2.8 + 2.4 * aM) - tr * 18.0 + p.x * 8.0)) * (0.92 + 0.18 * aB + 0.12 * aH);
+    col += pal(0.90) * max(trHalo - tr * 0.35, 0.0) * fade * (0.55 + 0.18 * aH + 0.10 * aB);
     // 5. Drifting bokeh and star dust.
     vec2 bc = p * 24.0;
     vec2 bid = floor(bc);
     float bh = hash21(bid + 8.0);
     vec2 bf = fract(bc) - 0.5;
-    float orbs = smoothstep(0.16, 0.02, length(bf - (hash22(bid) - 0.5) * 0.5)) * step(0.93, bh);
-    col += pal(0.55 + 0.4 * bh) * orbs * (0.25 + 0.30 * sin(t * 1.5 + bh * 50.0));
+    float orbs = smoothstep(0.16 + 0.04 * aH, 0.02, length(bf - (hash22(bid) - 0.5) * 0.5)) * step(0.93 - 0.05 * aH, bh);
+    col += pal(0.55 + 0.4 * bh + 0.08 * aM) * orbs * (0.25 + 0.30 * sin(t * (1.5 + 2.5 * aH) + bh * 50.0)) * (1.0 + 0.5 * aH + 0.15 * aBt);
     // Subtle vignette.
     col *= 1.0 - 0.28 * pow(length((uv - 0.5) * vec2(1.04, 1.0)) * 1.32, 2.2);
+    col *= 0.92 + 0.14 * aB + 0.10 * aM + 0.08 * aH;
     return col;
 }
 

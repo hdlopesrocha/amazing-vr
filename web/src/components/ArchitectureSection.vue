@@ -45,7 +45,7 @@ const stages = [
   {
     num: '04',
     title: 'Vulkan scene pipelines',
-    text: 'A 512-byte UBO layout drives specialised pipelines: equirect Zome sky, per-effect stage shaders, instanced masked petals with RD embossing, pattern ribbons, vertex-shader sprites, Gaussian splats, glow lines and the world-space 3D menu plane.',
+    text: 'A 544-byte UBO layout drives specialised pipelines: equirect Zome sky, per-effect stage shaders, instanced masked petals with RD embossing, pattern ribbons, vertex-shader sprites, Gaussian splats, glow lines, the world-space 3D menu plane and live bass/mid/high audio bands.',
     tags: ['Vulkan 1.1', 'HDR16F + D32', 'no compute extension'],
     accent: '#ff5cb8',
   },
@@ -59,10 +59,10 @@ const stages = [
 ];
 
 const specs = computed(() => [
-  { icon: Cpu, value: 'Vulkan 1.1', label: 'raw C++20 renderer', note: '4,172 lines of C++ · no engine' },
+  { icon: Cpu, value: 'Vulkan 1.1', label: 'raw C++20 renderer', note: '4,236 lines of C++ · no engine' },
   { icon: Layers3, value: 'HDR16F + D32', label: 'offscreen scene target', note: 'RGBA16F colour · 32-bit depth' },
   { icon: Binary, value: '28', label: 'SPIR-V shader binaries', note: 'from 17 GLSL 450 sources' },
-  { icon: FileCode2, value: '2,151', label: 'lines of GLSL', note: 'per-effect stage + two post variants' },
+  { icon: FileCode2, value: '2,269', label: 'lines of GLSL', note: 'per-effect stage + two post variants' },
   { icon: ShieldCheck, value: '1', label: 'optional permission', note: 'RECORD_AUDIO only for mic/file FFT · no INTERNET' },
   { icon: Smartphone, value: props.release.apk.sizeLabel, label: 'signed release APK', note: 'arm64-v8a + x86_64 · Android 9+' },
   { icon: Boxes, value: '4', label: 'output modes', note: 'flat · stereo VR · 360° · dome' },
@@ -88,7 +88,7 @@ const notes = [
     icon: Volume2,
     tag: 'Audio reactivity',
     title: 'Microphone, picked files or synth clock',
-    text: 'Live AudioRecord FFT (bass, mid, treble and beat onset) or MediaPlayer + Visualizer analysis of any picked music file drives A/A1–A3, the MOD sources, Alchemy energies and beat-locked geometry. RECORD_AUDIO is requested only when you enable mic or file analysis; audio never leaves the device. Without an audio source the 120 BPM synth clock takes over.',
+    text: 'Live AudioRecord FFT (bass, mid, treble and beat onset) or MediaPlayer + Visualizer analysis of any picked music file (sampling rate normalised from Visualizer milliHertz, normalized scaling mode) drives A/A1–A3, MOD sources, Alchemy energies and geometry. Every one of the 17 effects also tunes its own parameters from explicit bass, mid and high bands: expansion, spin, twist, flow speed, palette shift, grain density, warp, orbital speed, glow and sparkle. RECORD_AUDIO is requested only when you enable mic or file analysis; audio never leaves the device. Without an audio source the 120 BPM synth clock takes over.',
     accent: '#42f5e6',
   },
   {

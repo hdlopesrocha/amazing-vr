@@ -1,4 +1,7 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+
 layout(location = 0) in vec4 vColor;
 layout(location = 1) in vec2 vUv;
 layout(location = 0) out vec4 outColor;
@@ -20,6 +23,9 @@ void main() {
         float a = atan(vUv.y, vUv.x);
         edge *= 0.62 + 0.38 * pow(0.5 + 0.5 * cos(a * 5.0 + vColor.a * 2.0), 2.0);
     }
-    vec3 c = vColor.rgb * vColor.a * edge * pc.p.y;
+    float aB = bandBass(), aM = bandMid(), aH = bandHigh(), aLv = bandLevel(), aBt = bandBeat();
+    edge *= 0.90 + 0.12 * aB + 0.10 * aH;
+    vec3 c = vColor.rgb * vColor.a * edge * pc.p.y * (0.94 + 0.08 * aB + 0.06 * aM + 0.05 * aLv + 0.05 * aBt);
+    c += pal(0.95) * edge * edge * vColor.a * pc.p.y * (0.08 * aH + 0.10 * aBt);
     outColor = vec4(max(c, 0.0), 1.0);
 }

@@ -23,7 +23,16 @@ layout(set = 0, binding = 0, std140) uniform UBO {
     vec4 menuUp;      // xyz = menu up axis, w = visible flag
     vec4 menuNormal;  // xyz = panel normal pointing at the viewer, w = opacity
     vec4 menuMisc;    // x = projection aspect, y = tan(fovY/2), z,w = unused
+    vec4 audio;       // x = bass, y = mid, z = high, w = level (curved, live audio)
+    vec4 audio2;      // x = audio beat envelope, y = live audio active, z,w = unused
 } u;
+
+float bandBass() { return clamp(u.audio.x, 0.0, 1.0); }
+float bandMid() { return clamp(u.audio.y, 0.0, 1.0); }
+float bandHigh() { return clamp(u.audio.z, 0.0, 1.0); }
+float bandLevel() { return clamp(u.audio.w, 0.0, 1.0); }
+float bandBeat() { return clamp(u.audio2.x, 0.0, 1.0); }
+float bandActive() { return clamp(u.audio2.y, 0.0, 1.0); }
 
 const float MD_PI = 3.141592653589793;
 const float MD_TAU = 6.283185307179586;

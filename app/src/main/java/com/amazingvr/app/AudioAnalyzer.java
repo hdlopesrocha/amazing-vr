@@ -177,6 +177,7 @@ public final class AudioAnalyzer {
             visualizerCaptureSize = cap;
             Visualizer vis = new Visualizer(sessionId);
             vis.setCaptureSize(cap);
+            try { vis.setScalingMode(Visualizer.SCALING_MODE_NORMALIZED); } catch (Throwable ignored) { }
             vis.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
                 @Override public void onWaveFormDataCapture(Visualizer visualizer, byte[] waveform, int samplingRate) {
                     if (waveform == null || waveform.length == 0) return;
@@ -210,6 +211,10 @@ public final class AudioAnalyzer {
     private void analyseVisualizerFft(byte[] fft, int samplingRate) {
         boolean interleaved = fft.length >= visualizerCaptureSize;
         int bins = interleaved ? fft.length / 2 : fft.length;
+        // Visualizer reports sampling rate in milliHertz on Android; tolerate Hz too.
+        int srHz = samplingRate;
+        if (srHz <= 0) srHz = 44100;
+        if (srHz > 192000) srHz = Math.round(srHz / 1000f);
         double bassSq = 0, midSq = 0, trebleSq = 0;
         int bassN = 0, midN = 0, trebleN = 0;
         for (int k = 1; k < bins; k++) {
@@ -219,10 +224,10 @@ public final class AudioAnalyzer {
                 int re = fft[2 * k];
                 int im = fft[2 * k + 1];
                 mag = (float) Math.sqrt(re * re + im * im) / 128f;
-                freq = k * samplingRate / (float) fft.length;
+                freq = k * srHz / (float) fft.length;
             } else {
                 mag = (fft[k] & 0xFF) / 255f;
-                freq = k * (samplingRate * 0.5f) / (float) (bins - 1);
+                freq = k * (srHz * 0.5f) / (float) (bins - 1);
             }
             double p = (double) mag * mag;
             if (freq >= 28f && freq < 180f) { bassSq += p; bassN++; }

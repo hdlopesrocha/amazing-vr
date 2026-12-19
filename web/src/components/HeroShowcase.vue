@@ -101,8 +101,8 @@ onBeforeUnmount(() => {
         <p class="hero__lead" v-reveal="120">
           Amazing turns the architecture of the reference rendering report into a sensor- and
           audio-reactive native app: <strong>17 real-time effects</strong>, all ten Creative Frontiers,
-          stereo VR with a world-space 3D gaze-driven scene menu, 360° and fulldome output — driven by your microphone
-          or a picked music file, and rendered by hand-written Vulkan, not an engine.
+          stereo VR with a world-space 3D gaze-driven scene menu, 360° and fulldome output — every effect tuned by
+          bass, mid and high frequencies from your microphone or a picked music file, rendered by hand-written Vulkan, not an engine.
         </p>
 
         <div class="hero__actions" v-reveal="180">
