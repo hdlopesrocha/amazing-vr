@@ -38,6 +38,9 @@ constexpr float kVrFovY = 84.0f * kPi / 180.0f;
 constexpr float kIpd = 0.064f;
 constexpr float kStageDepth = 2.65f;
 constexpr int kNumPalettes = 12;
+constexpr int kMenuW = 800, kMenuH = 720; // Android-painted 3D menu texture size
+constexpr float kMenuFill = 0.90f;        // fraction of the vertical frustum filled at its distance
+constexpr float kMenuDistance = 2.20f;
 
 enum ParamIndex {
     P_TIME_DILATION = 0,
@@ -84,8 +87,13 @@ struct alignas(16) Ubo {
     Vec4 fx2;          // viewIndex, viewAspect, eye, variant
     Vec4 style;        // style, focus, extra x, extra y
     Vec4 misc;         // palette blend, motion gain, sensors on, unused
+    Vec4 menuCenterW;  // xyz = world-space menu panel centre, w = half width
+    Vec4 menuRight;    // xyz = menu right axis, w = half height
+    Vec4 menuUp;       // xyz = menu up axis, w = visible flag
+    Vec4 menuNormal;   // xyz = panel normal pointing at the viewer, w = opacity
+    Vec4 menuMisc;     // x = projection aspect, y = tan(fovY/2), z,w = unused
 };
-static_assert(sizeof(Ubo) == 432, "UBO layout must match shaders/common.glsl");
+static_assert(sizeof(Ubo) == 512, "UBO layout must match shaders/common.glsl");
 
 struct alignas(16) SharedState {
     int effect = 0;
@@ -134,6 +142,13 @@ struct alignas(16) SharedState {
     double lastSensorTime = 0.0;
     double lastPtrEventTime = 0.0;
     float yawOffset = 0.0f, pitchOffset = 0.0f;
+
+    // World-space 3D menu panel (anchored to the camera pose when opened/recentred).
+    bool menuVisible = false;
+    int menuAnchoredMode = -1;
+    Vec3 menuCenter{0.0f, 0.0f, -2.2f};
+    Vec3 menuRight{1.0f, 0.0f, 0.0f}, menuUp{0.0f, 1.0f, 0.0f}, menuNormal{0.0f, 0.0f, 1.0f};
+    float menuHalfW = 1.7f, menuHalfH = 1.53f;
 };
 
 struct Vertex {
@@ -351,6 +366,10 @@ struct VulkanRenderer::Impl {
 
     // ---- textures & render targets
     Img zomeImg, rdImg, trailImg, patternImg[3], dummyImg;
+    Img menuImg;
+    VkBuffer menuStaging = VK_NULL_HANDLE;
+    VkDeviceMemory menuStagingMem = VK_NULL_HANDLE;
+    uint8_t* menuStagingMapped = nullptr;
     Img cubeColor, cubeDepth;
     VkImageView cubeLayerViews[6]{};
     VkFramebuffer cubeFBs[6]{};
@@ -404,6 +423,25 @@ struct VulkanRenderer::Impl {
     std::mutex audioMutex;
     float audioIn[5]{0, 0, 0, 0, 0}; // level, bass, mid, treble, beat
     double audioStamp = -1.0e9;      // steady_clock seconds of last real audio packet
+
+    // ---- 3D world-space menu panel state
+    struct MenuPickState {
+        bool valid = false;
+        bool vr = false;
+        uint32_t swapW = 1, swapH = 1;
+        int eyeW = 1, sceneH = 1;
+        float lensK = 0.17f;
+        Vec3 camRight{1, 0, 0}, camUp{0, 1, 0}, camFwd{0, 0, -1};
+        Vec3 center{0, 0, -kMenuDistance}, right{1, 0, 0}, up{0, 1, 0}, normal{0, 0, 1};
+        float halfW = 1.7f, halfH = 1.53f;
+    };
+    std::mutex menuStateMutex;
+    bool menuReqVisible = false, menuReqRecenter = false;
+    float menuHitOut[4]{0, 0, 0, 0}; // x, y (800x720 UI), on-panel flag, unused
+    MenuPickState menuPick;
+    std::mutex menuTexMutex;
+    std::vector<uint8_t> pendingMenuTex;
+    bool pendingMenuTexFlag = false;
 
     std::mutex statsMutex;
     float statsOut[24]{};
@@ -740,15 +778,15 @@ struct VulkanRenderer::Impl {
             if (vkCreateDescriptorSetLayout(device, &ci, nullptr, &texSetLayout) != VK_SUCCESS) return false;
         }
         {
-            VkDescriptorSetLayoutBinding b[6]{};
+            VkDescriptorSetLayoutBinding b[7]{};
             b[0].binding = 0; b[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER; b[0].descriptorCount = 1;
             b[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-            for (int i = 1; i < 6; ++i) {
+            for (int i = 1; i < 7; ++i) {
                 b[i].binding = i; b[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; b[i].descriptorCount = 1;
                 b[i].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
             }
             VkDescriptorSetLayoutCreateInfo ci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-            ci.bindingCount = 6; ci.pBindings = b;
+            ci.bindingCount = 7; ci.pBindings = b;
             if (vkCreateDescriptorSetLayout(device, &ci, nullptr, &postSetLayout) != VK_SUCCESS) return false;
         }
         VkDescriptorPoolSize sizes[2]{};
@@ -828,22 +866,23 @@ struct VulkanRenderer::Impl {
                       VkImageView half, VkImageView wide, VkImageView depth, VkImageLayout depthLayout,
                       VkImageView cube) {
         VkDescriptorBufferInfo bi{uboBuffer, static_cast<VkDeviceSize>(uboSlot) * uboStride, sizeof(Ubo)};
-        VkDescriptorImageInfo ii[5] = {
+        VkDescriptorImageInfo ii[6] = {
             {sampClamp, scene, sceneLayout},
             {sampClamp, half, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
             {sampClamp, wide, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
             {sampNearest, depth, depthLayout},
             {sampClamp, cube, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+            {sampClamp, menuImg.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
         };
-        VkWriteDescriptorSet w[6]{};
+        VkWriteDescriptorSet w[7]{};
         w[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET; w[0].dstSet = set; w[0].dstBinding = 0; w[0].descriptorCount = 1;
         w[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER; w[0].pBufferInfo = &bi;
-        for (int i = 0; i < 5; ++i) {
+        for (int i = 0; i < 6; ++i) {
             w[i + 1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET; w[i + 1].dstSet = set;
             w[i + 1].dstBinding = i + 1; w[i + 1].descriptorCount = 1;
             w[i + 1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; w[i + 1].pImageInfo = &ii[i];
         }
-        vkUpdateDescriptorSets(device, 6, w, 0, nullptr);
+        vkUpdateDescriptorSets(device, 7, w, 0, nullptr);
     }
 
     // =======================================================================
@@ -1032,6 +1071,19 @@ struct VulkanRenderer::Impl {
                                      VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, 1, VK_IMAGE_VIEW_TYPE_2D,
                                      VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
             if (!dummyImg.image || !uploadImage(dummyImg, white, sizeof(white), VK_IMAGE_ASPECT_COLOR_BIT, 1, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)) return false;
+        }
+        // world-space 3D menu texture (painted by Android SceneMenuOverlay, uploaded per frame)
+        {
+            std::vector<uint8_t> transparent(static_cast<size_t>(kMenuW) * kMenuH * 4, 0);
+            menuImg = createImage2D(kMenuW, kMenuH, VK_FORMAT_R8G8B8A8_UNORM,
+                                    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, 1, VK_IMAGE_VIEW_TYPE_2D,
+                                    VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+            if (!menuImg.image || !uploadImage(menuImg, transparent.data(), transparent.size(), VK_IMAGE_ASPECT_COLOR_BIT, 1,
+                                               VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)) return false;
+            menuImg.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            if (!createBuffer(transparent.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                              menuStaging, menuStagingMem, reinterpret_cast<void**>(&menuStagingMapped))) return false;
         }
         // simulation textures (kept in GENERAL layout, updated every frame via copy)
         rdImg = createImage2D(GrayScott::kW, GrayScott::kH, VK_FORMAT_R8G8B8A8_UNORM,
@@ -1767,6 +1819,134 @@ struct VulkanRenderer::Impl {
         st.beatPulse = clampf(0.14f + 0.86f * std::max(clamp01(in[4]), st.audioBass * 0.80f), 0.0f, 1.0f);
     }
 
+    // ---- world-space 3D menu panel ----
+    void anchorMenuPose() {
+        Vec3 fwd = normalize(st.baseCam.fwd);
+        Vec3 right = normalize(st.baseCam.right);
+        Vec3 up = normalize(cross(right, fwd));
+        right = normalize(cross(fwd, up));
+        bool vr = (st.outputMode == kOutputVR);
+        float tanHalf = std::tan((vr ? kVrFovY : kFlatFovY) * 0.5f);
+        float halfH = kMenuDistance * tanHalf * kMenuFill;
+        float halfW = halfH * (static_cast<float>(kMenuW) / static_cast<float>(kMenuH));
+        st.menuCenter = fwd * kMenuDistance;
+        st.menuRight = right;
+        st.menuUp = up;
+        st.menuNormal = fwd * -1.0f;
+        st.menuHalfW = halfW;
+        st.menuHalfH = halfH;
+    }
+
+    void updateMenu(float dt) {
+        (void)dt;
+        bool reqVis = false, reqRecenter = false;
+        {
+            std::lock_guard<std::mutex> lk(menuStateMutex);
+            reqVis = menuReqVisible;
+            if (menuReqRecenter) { reqRecenter = true; menuReqRecenter = false; }
+        }
+        if (!reqVis) {
+            st.menuVisible = false;
+        } else {
+            if (!st.menuVisible || reqRecenter || st.menuAnchoredMode != st.outputMode) {
+                anchorMenuPose();
+                st.menuAnchoredMode = st.outputMode;
+            }
+            st.menuVisible = true;
+        }
+
+        MenuPickState ps;
+        ps.vr = (st.outputMode == kOutputVR);
+        ps.valid = st.menuVisible && (st.outputMode == kOutputFlat || ps.vr)
+                && extent.width > 0 && extent.height > 0;
+        ps.swapW = extent.width;
+        ps.swapH = extent.height;
+        ps.eyeW = eyeW;
+        ps.sceneH = sceneH;
+        ps.lensK = st.lensK;
+        CameraBasis c = st.baseCam;
+        c.right = normalize(cross(c.fwd, c.up));
+        c.up = normalize(cross(c.right, c.fwd));
+        c.fwd = normalize(c.fwd);
+        ps.camRight = c.right; ps.camUp = c.up; ps.camFwd = c.fwd;
+        ps.center = st.menuCenter; ps.right = st.menuRight; ps.up = st.menuUp; ps.normal = st.menuNormal;
+        ps.halfW = st.menuHalfW; ps.halfH = st.menuHalfH;
+
+        float hit[4] = {0, 0, 0, 0};
+        if (ps.valid) {
+            // VR gaze ray = current head/base forward from the viewer origin.
+            const Vec3 dir = c.fwd;
+            const float denom = dot(dir, ps.normal);
+            if (denom < -1e-4f) {
+                const float t = dot(ps.center, ps.normal) / denom;
+                if (t > 0.0f) {
+                    const Vec3 pt = dir * t;
+                    const Vec3 local = pt - ps.center;
+                    const float u = dot(local, ps.right) / std::max(1e-4f, ps.halfW);
+                    const float v = dot(local, ps.up) / std::max(1e-4f, ps.halfH);
+                    if (u >= -1.0f && u <= 1.0f && v >= -1.0f && v <= 1.0f) {
+                        hit[0] = (u * 0.5f + 0.5f) * static_cast<float>(kMenuW);
+                        hit[1] = (0.5f - v * 0.5f) * static_cast<float>(kMenuH);
+                        hit[2] = 1.0f;
+                    }
+                }
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lk(menuStateMutex);
+            menuPick = ps;
+            std::memcpy(menuHitOut, hit, sizeof(hit));
+        }
+    }
+
+    bool pickMenuState(float sx, float sy, float* out) {
+        if (!out) return false;
+        out[0] = out[1] = out[2] = out[3] = 0.0f;
+        MenuPickState ps;
+        {
+            std::lock_guard<std::mutex> lk(menuStateMutex);
+            ps = menuPick;
+        }
+        if (!ps.valid) return false;
+        float ndcX, ndcY;
+        Vec3 ro(0.0f, 0.0f, 0.0f);
+        float engineAspect = static_cast<float>(ps.eyeW) / static_cast<float>(std::max(1, ps.sceneH));
+        if (ps.vr) {
+            float eye = sx < 0.5f ? 0.0f : 1.0f;
+            float localX = clampf((sx - eye * 0.5f) * 2.0f, 0.0f, 1.0f);
+            float localY = clampf(sy, 0.0f, 1.0f);
+            float k = ps.lensK;
+            float cx = (localX - 0.5f) * 2.0f * engineAspect;
+            float cy = (localY - 0.5f) * 2.0f;
+            float r2 = cx * cx + cy * cy;
+            float f = 1.0f + k * r2 + 0.30f * k * k * r2 * r2;
+            float gx = (cx * f) / (2.0f * engineAspect) + 0.5f;
+            float gy = (cy * f) / 2.0f + 0.5f;
+            ndcX = gx * 2.0f - 1.0f;
+            ndcY = 1.0f - gy * 2.0f;
+            ro = ps.camRight * ((eye < 0.5f ? -0.5f : 0.5f) * kIpd);
+        } else {
+            ndcX = sx * 2.0f - 1.0f;
+            ndcY = 1.0f - sy * 2.0f;
+        }
+        float aspect = engineAspect;
+        float tanHalf = std::tan((ps.vr ? kVrFovY : kFlatFovY) * 0.5f);
+        Vec3 rd = normalize(ps.camFwd + ps.camRight * (ndcX * aspect * tanHalf) + ps.camUp * (ndcY * tanHalf));
+        float denom = dot(rd, ps.normal);
+        if (denom > -1e-4f) return false;
+        float t = dot(ps.center - ro, ps.normal) / denom;
+        if (t <= 0.0f) return false;
+        Vec3 pt = ro + rd * t;
+        Vec3 local = pt - ps.center;
+        float u = dot(local, ps.right) / std::max(1e-4f, ps.halfW);
+        float v = dot(local, ps.up) / std::max(1e-4f, ps.halfH);
+        if (u < -1.0f || u > 1.0f || v < -1.0f || v > 1.0f) return false;
+        out[0] = (u * 0.5f + 0.5f) * static_cast<float>(kMenuW);
+        out[1] = (0.5f - v * 0.5f) * static_cast<float>(kMenuH);
+        out[2] = 1.0f;
+        return true;
+    }
+
     void updateSensorsAndInput(float dt) {
         updateAudioInput(dt);
         // ---- pointer events
@@ -2040,6 +2220,17 @@ struct VulkanRenderer::Impl {
                      static_cast<float>(eyeW) / static_cast<float>(std::max(1, sceneH)), st.lensK);
         p.style = Vec4(st.mirrorOpacity, st.depthOpacity, st.lutAlpha, st.faderAlpha);
         p.misc = Vec4(st.mirrorX, st.mirrorY, st.lutSelect, st.bloomThreshold);
+        bool vr = (st.outputMode == kOutputVR);
+        bool menuActive = st.menuVisible && !cubeMode && (st.outputMode == kOutputFlat || vr);
+        // The 3D panel ray must use the same projection aspect as the scene camera
+        // (eye render target aspect), which is what the post shader's scene UV maps through.
+        float menuAspect = static_cast<float>(eyeW) / static_cast<float>(std::max(1, sceneH));
+        float menuTanHalf = std::tan((vr ? kVrFovY : kFlatFovY) * 0.5f);
+        p.menuCenterW = Vec4(st.menuCenter.x, st.menuCenter.y, st.menuCenter.z, st.menuHalfW);
+        p.menuRight = Vec4(st.menuRight.x, st.menuRight.y, st.menuRight.z, st.menuHalfH);
+        p.menuUp = Vec4(st.menuUp.x, st.menuUp.y, st.menuUp.z, menuActive ? 1.0f : 0.0f);
+        p.menuNormal = Vec4(st.menuNormal.x, st.menuNormal.y, st.menuNormal.z, 1.0f);
+        p.menuMisc = Vec4(menuAspect, menuTanHalf, vr ? 1.0f : 0.0f, 0.0f);
         (void)cubeMode;
         return p;
     }
@@ -2062,6 +2253,38 @@ struct VulkanRenderer::Impl {
     void pushPc(PipeId pipe, VkShaderStageFlags stage, float x, float y, float z, float w) {
         PC4 pc{x, y, z, w};
         vkCmdPushConstants(cmd, pipeLayouts[pipe], stage, 0, sizeof(PC4), &pc);
+    }
+
+    void recordMenuTextureUpload() {
+        const size_t bytes = static_cast<size_t>(kMenuW) * kMenuH * 4;
+        bool hasUpload = false;
+        {
+            std::lock_guard<std::mutex> lk(menuTexMutex);
+            if (pendingMenuTexFlag && pendingMenuTex.size() == bytes) {
+                std::memcpy(menuStagingMapped, pendingMenuTex.data(), bytes);
+                pendingMenuTexFlag = false;
+                hasUpload = true;
+            }
+        }
+        if (!hasUpload) return;
+        VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+        b.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        b.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED; b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        b.image = menuImg.image; b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        b.srcAccessMask = VK_ACCESS_SHADER_READ_BIT; b.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             0, 0, nullptr, 0, nullptr, 1, &b);
+        VkBufferImageCopy region{};
+        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.imageExtent = {kMenuW, kMenuH, 1};
+        vkCmdCopyBufferToImage(cmd, menuStaging, menuImg.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+        b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        b.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT; b.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                             0, 0, nullptr, 0, nullptr, 1, &b);
+        menuImg.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     }
 
     void recordSimUploads() {
@@ -2267,6 +2490,7 @@ struct VulkanRenderer::Impl {
 
         // --- simulation uploads & initial states
         updateSensorsAndInput(dt);
+        updateMenu(dt);
         updatePalette(dt);
         stepSimulations(dt);
 
@@ -2431,6 +2655,7 @@ struct VulkanRenderer::Impl {
         VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
         bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         vkBeginCommandBuffer(cmd, &bi);
+        recordMenuTextureUpload();
         recordSimUploads();
         recordScenePass(plan);
         if (plan.cube) {
@@ -2622,6 +2847,7 @@ struct VulkanRenderer::Impl {
             }
             destroyImg(cubeColor); destroyImg(cubeDepth);
             destroyImg(zomeImg); destroyImg(rdImg); destroyImg(trailImg); destroyImg(dummyImg);
+            destroyImg(menuImg);
             for (auto& p : patternImg) destroyImg(p);
         }
         // buffers
@@ -2637,6 +2863,7 @@ struct VulkanRenderer::Impl {
             db(splatBuf, splatMem, splatMapped); splatMapped = nullptr;
             db(simStaging[0], simStagingMem[0], simStagingMapped[0]); simStagingMapped[0] = nullptr;
             db(simStaging[1], simStagingMem[1], simStagingMapped[1]); simStagingMapped[1] = nullptr;
+            db(menuStaging, menuStagingMem, menuStagingMapped); menuStagingMapped = nullptr;
             db(uboBuffer, uboMemory, uboMapped); uboMapped = nullptr;
         }
         if (device) {
@@ -2751,6 +2978,45 @@ void VulkanRenderer::resetView() {
 
 void VulkanRenderer::resetCamera() {
     if (impl_) impl_->resetCameraRequested = true;
+}
+
+void VulkanRenderer::setMenuState(bool visible, bool recenter) {
+    if (!impl_) return;
+    std::lock_guard<std::mutex> lk(impl_->menuStateMutex);
+    if (visible) {
+        impl_->menuReqVisible = true;
+        if (recenter) impl_->menuReqRecenter = true;
+    } else {
+        impl_->menuReqVisible = false;
+        impl_->menuReqRecenter = false;
+    }
+}
+
+void VulkanRenderer::setMenuTexture(int width, int height, const uint8_t* rgba, int stride) {
+    if (!impl_ || !rgba || width != kMenuW || height != kMenuH || stride < width * 4) return;
+    const size_t rowBytes = static_cast<size_t>(kMenuW) * 4;
+    std::lock_guard<std::mutex> lk(impl_->menuTexMutex);
+    impl_->pendingMenuTex.resize(rowBytes * kMenuH);
+    if (stride == static_cast<int>(rowBytes)) {
+        std::memcpy(impl_->pendingMenuTex.data(), rgba, rowBytes * kMenuH);
+    } else {
+        for (int y = 0; y < kMenuH; ++y) {
+            std::memcpy(impl_->pendingMenuTex.data() + rowBytes * y, rgba + static_cast<size_t>(stride) * y, rowBytes);
+        }
+    }
+    impl_->pendingMenuTexFlag = true;
+}
+
+void VulkanRenderer::getMenuHit(float* out) {
+    if (!out) return;
+    if (!impl_) { std::memset(out, 0, sizeof(float) * 4); return; }
+    std::lock_guard<std::mutex> lk(impl_->menuStateMutex);
+    std::memcpy(out, impl_->menuHitOut, sizeof(float) * 4);
+}
+
+bool VulkanRenderer::pickMenu(float sx, float sy, float* out) {
+    if (!impl_ || !out) return false;
+    return impl_->pickMenuState(sx, sy, out);
 }
 
 void VulkanRenderer::getStats(float* out) {

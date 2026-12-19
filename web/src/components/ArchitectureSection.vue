@@ -45,7 +45,7 @@ const stages = [
   {
     num: '04',
     title: 'Vulkan scene pipelines',
-    text: 'A 432-byte UBO layout drives specialised pipelines: equirect Zome sky, per-effect stage shaders, instanced masked petals with RD embossing, pattern ribbons, vertex-shader sprites, Gaussian splats and glow lines.',
+    text: 'A 512-byte UBO layout drives specialised pipelines: equirect Zome sky, per-effect stage shaders, instanced masked petals with RD embossing, pattern ribbons, vertex-shader sprites, Gaussian splats, glow lines and the world-space 3D menu plane.',
     tags: ['Vulkan 1.1', 'HDR16F + D32', 'no compute extension'],
     accent: '#ff5cb8',
   },
@@ -59,10 +59,10 @@ const stages = [
 ];
 
 const specs = computed(() => [
-  { icon: Cpu, value: 'Vulkan 1.1', label: 'raw C++20 renderer', note: '3,758 lines of C++ · no engine' },
+  { icon: Cpu, value: 'Vulkan 1.1', label: 'raw C++20 renderer', note: '4,172 lines of C++ · no engine' },
   { icon: Layers3, value: 'HDR16F + D32', label: 'offscreen scene target', note: 'RGBA16F colour · 32-bit depth' },
   { icon: Binary, value: '28', label: 'SPIR-V shader binaries', note: 'from 17 GLSL 450 sources' },
-  { icon: FileCode2, value: '2,105', label: 'lines of GLSL', note: 'per-effect stage + two post variants' },
+  { icon: FileCode2, value: '2,151', label: 'lines of GLSL', note: 'per-effect stage + two post variants' },
   { icon: ShieldCheck, value: '1', label: 'optional permission', note: 'RECORD_AUDIO only for mic/file FFT · no INTERNET' },
   { icon: Smartphone, value: props.release.apk.sizeLabel, label: 'signed release APK', note: 'arm64-v8a + x86_64 · Android 9+' },
   { icon: Boxes, value: '4', label: 'output modes', note: 'flat · stereo VR · 360° · dome' },
@@ -73,8 +73,8 @@ const notes = [
   {
     icon: Headset,
     tag: 'VR scope',
-    title: 'Phone-HMD stereo with a gaze scene menu',
-    text: 'VR mode is side-by-side stereo with IPD, 84° per-eye FOV, lens pre-distortion and gyro head tracking — plus a lens-warped per-eye scene menu showing all 17 thumbnails and live settings. Aim by turning your head and hold gaze for ~1.1 s to select; RECENTER or automatic edge re-centring fixes drift, and touch still works. Built for a phone-in-headset viewer, with no PC-tethered runtime integration.',
+    title: 'Phone-HMD stereo with a world-space 3D menu',
+    text: 'VR mode is side-by-side stereo with IPD, 84° per-eye FOV, lens pre-distortion and gyro head tracking — plus a true world-space 3D scene panel rendered by the Vulkan post pass: all 17 thumbnails and live settings sit on a fixed-in-scene texturised quad with stereo parallax, barrel-warped like the world behind it, not head-locked. Turn your head to sweep the panel under the reticle and hold gaze for ~1.1 s to select; RECENTER or automatic re-centring keeps it reachable, and touch ray-picking works in either eye. Built for a phone-in-headset viewer, with no PC-tethered runtime integration.',
     accent: '#ff5cb8',
   },
   {

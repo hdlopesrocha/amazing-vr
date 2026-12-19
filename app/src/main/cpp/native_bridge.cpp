@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <android/asset_manager_jni.h>
+#include <android/bitmap.h>
 #include <android/native_window_jni.h>
 #include <android/log.h>
 
@@ -108,6 +109,45 @@ Java_com_amazingvr_app_NativeBridge_resetView(JNIEnv*, jclass) {
 extern "C" JNIEXPORT void JNICALL
 Java_com_amazingvr_app_NativeBridge_resetCamera(JNIEnv*, jclass) {
     if (gRenderer) gRenderer->resetCamera();
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_amazingvr_app_NativeBridge_setMenuState(JNIEnv*, jclass, jboolean visible, jboolean recenter) {
+    if (gRenderer) gRenderer->setMenuState(visible == JNI_TRUE, recenter == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_amazingvr_app_NativeBridge_setMenuTexture(JNIEnv* env, jclass, jobject bitmap) {
+    if (!gRenderer || !bitmap) return;
+    AndroidBitmapInfo info{};
+    if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS) return;
+    if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) return;
+    void* pixels = nullptr;
+    if (AndroidBitmap_lockPixels(env, bitmap, &pixels) != ANDROID_BITMAP_RESULT_SUCCESS) return;
+    if (pixels) gRenderer->setMenuTexture(static_cast<int>(info.width), static_cast<int>(info.height),
+                                          static_cast<const uint8_t*>(pixels), static_cast<int>(info.stride));
+    AndroidBitmap_unlockPixels(env, bitmap);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_amazingvr_app_NativeBridge_getMenuHit(JNIEnv* env, jclass, jfloatArray out) {
+    if (!out) return;
+    float hit[4] = {0, 0, 0, 0};
+    if (gRenderer) gRenderer->getMenuHit(hit);
+    jsize n = env->GetArrayLength(out);
+    if (n > 4) n = 4;
+    env->SetFloatArrayRegion(out, 0, n, hit);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_amazingvr_app_NativeBridge_pickMenu(JNIEnv* env, jclass, jfloat sx, jfloat sy, jfloatArray out) {
+    if (!out) return JNI_FALSE;
+    float hit[4] = {0, 0, 0, 0};
+    bool ok = gRenderer && gRenderer->pickMenu(sx, sy, hit);
+    jsize n = env->GetArrayLength(out);
+    if (n > 4) n = 4;
+    env->SetFloatArrayRegion(out, 0, n, hit);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL

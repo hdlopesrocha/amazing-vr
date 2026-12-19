@@ -59,7 +59,7 @@ onMounted(() => {
           <p class="download__lead">
             One signed {{ release.apk.sizeLabel }} APK, hosted on GitHub Releases. No account, no ads, no
             network permission — just Vulkan, seventeen effects, every sensor in your phone, live
-            microphone or picked-music reactivity and a gaze-driven VR scene menu.
+            microphone or picked-music reactivity and a world-space 3D VR scene menu.
           </p>
 
           <div class="download__primary">
@@ -168,7 +168,7 @@ onMounted(() => {
                   <b>Launch and move</b>
                   <p>No account needed. Allow microphone access only if you enable mic reactivity; picked
                     music files use the system file picker. Tilt, spin, shake or play music to charge the
-                    energy bars, and tap once in VR to open the gaze scene menu.</p>
+                    energy bars, and tap once in VR to open the 3D gaze scene menu.</p>
                 </div>
               </li>
             </ol>

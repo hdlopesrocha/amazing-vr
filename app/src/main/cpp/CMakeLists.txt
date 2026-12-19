@@ -10,5 +10,6 @@ add_library(amazing SHARED
         effects.cpp
 )
 
+find_library(jnigraphics-lib jnigraphics)
 target_compile_options(amazing PRIVATE -O2 -fno-exceptions -fno-rtti -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
-target_link_libraries(amazing PRIVATE android log vulkan)
+target_link_libraries(amazing PRIVATE android log vulkan ${jnigraphics-lib})

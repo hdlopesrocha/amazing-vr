@@ -22,22 +22,23 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Interactive scene menu with thumbnails and live settings:
- *  - flat mode: touch-driven overlay;
- *  - stereo VR mode: rendered once per eye with a head-tracked gaze cursor and dwell selection
- *    (look at a card/button for ~1.1 s to activate), with touch as fallback.
+ * Interactive 3D scene menu controller.
+ *
+ * The menu UI (thumbnails + live settings + audio controls + reticle) is painted into an 800x720
+ * bitmap and uploaded to the native Vulkan renderer, which draws it as a textured quad fixed in the
+ * 3D world in front of the viewer (same world-space panel idea as infinity-edge-web's VR menu).
+ * Both VR eyes ray-cast the panel independently, giving real stereo parallax and lens-matched
+ * pre-distortion inside the post shader. This View itself is a transparent touch-capture layer:
+ *  - VR: head gaze ray (computed natively from the sensors) picks the hovered item and dwell selects;
+ *        touch uses the native inverse ray-pick. Looking away re-centres the panel after a timeout.
+ *  - Flat: touch ray-picks the 3D panel directly; tapping outside re-centres the panel.
  */
 public final class SceneMenuOverlay extends View {
     private static final float VW = 800f, VH = 720f;
     private static final long DWELL_MS = 1100L;
     private static final long LOCKOUT_MS = 650L;
-    private static final float GAZE_YAW_DEG = 32f;      // head yaw mapped across the whole menu width
-    private static final float GAZE_PITCH_DEG = 22f;    // head pitch mapped across the whole menu height
-    private static final float GAZE_MARGIN = 4f;        // overscan so header buttons stay reachable
-    private static final float FOCUS_HYSTERESIS = 8f;   // keeps focus stable on small buttons
-    private static final long CLAMP_RECENTER_MS = 1400L;
-    private static final int MESH_COLS = 32, MESH_ROWS = 28;
-    private static final int MENU_BMP_H = 800;
+    private static final float FOCUS_HYSTERESIS = 8f;
+    private static final long OFF_PANEL_RECENTER_MS = 2600L;
 
     private static final String[] THUMB_FILES = {
             "01_lotus_mandala.webp", "02_helix_spirals.webp", "03_flowing_ribbons.webp",
@@ -67,6 +68,8 @@ public final class SceneMenuOverlay extends View {
     private final MainActivity activity;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final float[] stats = new float[24];
+    private final float[] hitBuf = new float[4];
+    private final float[] pickBuf = new float[4];
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -83,38 +86,23 @@ public final class SceneMenuOverlay extends View {
 
     private final List<Item> items = new ArrayList<>();
     private final RectF panelRect = new RectF(8, 8, 792, 712);
-    private final RectF gridRect = new RectF(24, 56, 776, 392);
     private final RectF settingsRect = new RectF(24, 396, 776, 686);
 
     private boolean open = false;
     private int hovered = -1;
-    private int touchHovered = -1;
     private long hoverStartMs = 0L;
     private long lockoutUntilMs = 0L;
     private float dwellProgress = 0f;
 
-    // Gaze state (stereo VR)
+    // World-space gaze / touch hit on the 3D panel (UI virtual pixels, 800x720).
     private volatile boolean gazeAvailable = true;
-    private volatile boolean hasGaze = false;
-    private volatile float gazeTargetX = VW * 0.5f, gazeTargetY = VH * 0.5f;
-    private float gazeX = VW * 0.5f, gazeY = VH * 0.5f;
-    private float[] refRight, refUp, refFwd;
-    private volatile float[] lastRight, lastUp, lastFwd; // latest head basis (kept even while the menu is closed)
-    private boolean hasGazeRef = false;
-    private float lastYawDeg = 0f, lastPitchDeg = 0f;
-    private volatile long gazeClampedSinceMs = 0L;
+    private boolean hitOnPanel = false;
+    private float hitX = VW * 0.5f, hitY = VH * 0.5f;
+    private long offPanelSinceMs = 0L;
 
-    // VR menu rendering: drawn to an offscreen bitmap, then mesh-warped per eye with the same
-    // barrel pre-distortion as the Vulkan scene so the menu is sharp, geometrically aligned and
-    // actually focusable through phone-HMD lenses.
+    // UI texture painted here and uploaded to Vulkan for the 3D panel.
     private Bitmap menuBitmap;
     private Canvas menuCanvas;
-    private float[] warpDest;
-    private float[] meshVerts;
-    private int meshW = 0, meshH = 0;
-    private float meshAspect = 0f, meshK = Float.NaN;
-    private final Paint dimPaint = new Paint();
-    private final Paint meshPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
     private static final class Item {
         int type;
@@ -130,53 +118,66 @@ public final class SceneMenuOverlay extends View {
         @Override public void run() {
             if (!open || destroyed) return;
             boolean vr = activity.outputMode() == 1;
-            if (vr && gazeAvailable && hasGaze && hasGazeRef) {
-                float k = 0.30f;
-                gazeX += (gazeTargetX - gazeX) * k;
-                gazeY += (gazeTargetY - gazeY) * k;
-                long now = System.currentTimeMillis();
-                int idx = itemAt(gazeX, gazeY);
-                // Hysteresis: keep the focused item while the reticle is only slightly outside it
-                // (or jittering onto a neighbouring small button) so the dwell timer can finish.
-                if (hovered >= 0 && hovered < items.size() && idx != hovered &&
-                        withinExpanded(items.get(hovered).rect, gazeX, gazeY, FOCUS_HYSTERESIS)) {
-                    idx = hovered;
-                }
-                // If the gaze stays clamped at the edge of the menu over empty space (for example
-                // because the phone moved after the menu opened), re-centre the reference pose.
-                long clampedSince = gazeClampedSinceMs;
-                if (clampedSince != 0L && now - clampedSince >= CLAMP_RECENTER_MS && idx < 0) {
-                    recenterGaze();
-                    invalidate();
-                    handler.postDelayed(this, 33);
-                    return;
-                }
-                if (now < lockoutUntilMs) {
-                    hovered = idx;
-                    hoverStartMs = 0L;
-                    dwellProgress = 0f;
-                } else if (idx >= 0 && idx == hovered) {
-                    if (hoverStartMs == 0L) hoverStartMs = now;
-                    dwellProgress = Math.min(1f, (now - hoverStartMs) / (float) DWELL_MS);
-                    if (dwellProgress >= 1f) {
-                        activate(items.get(idx));
+            long now = System.currentTimeMillis();
+            if (vr) {
+                activity.pullMenuHit(hitBuf);
+                boolean onPanel = hitBuf[2] > 0.5f;
+                if (onPanel) {
+                    hitX = clamp(hitBuf[0], 0f, VW);
+                    hitY = clamp(hitBuf[1], 0f, VH);
+                    hitOnPanel = true;
+                    offPanelSinceMs = 0L;
+                    int idx = itemAt(hitX, hitY);
+                    if (hovered >= 0 && hovered < items.size() && idx != hovered
+                            && withinExpanded(items.get(hovered).rect, hitX, hitY, FOCUS_HYSTERESIS)) {
+                        idx = hovered;
+                    }
+                    if (now < lockoutUntilMs) {
+                        hovered = idx;
                         hoverStartMs = 0L;
                         dwellProgress = 0f;
-                        lockoutUntilMs = now + LOCKOUT_MS;
-                        hovered = -1;
+                    } else if (idx >= 0 && idx == hovered) {
+                        if (hoverStartMs == 0L) hoverStartMs = now;
+                        dwellProgress = Math.min(1f, (now - hoverStartMs) / (float) DWELL_MS);
+                        if (dwellProgress >= 1f) {
+                            activate(items.get(idx));
+                            hoverStartMs = 0L;
+                            dwellProgress = 0f;
+                            lockoutUntilMs = now + LOCKOUT_MS;
+                            hovered = -1;
+                        }
+                    } else {
+                        hovered = idx;
+                        hoverStartMs = idx >= 0 ? now : 0L;
+                        dwellProgress = 0f;
                     }
                 } else {
-                    hovered = idx;
-                    hoverStartMs = idx >= 0 ? now : 0L;
+                    hitOnPanel = false;
+                    hovered = -1;
+                    hoverStartMs = 0L;
                     dwellProgress = 0f;
+                    if (gazeAvailable && now >= lockoutUntilMs) {
+                        if (offPanelSinceMs == 0L) {
+                            offPanelSinceMs = now;
+                        } else if (now - offPanelSinceMs >= OFF_PANEL_RECENTER_MS) {
+                            // Lost the panel: re-anchor it in front of the current head direction.
+                            activity.recenterMenuPose();
+                            offPanelSinceMs = 0L;
+                            lockoutUntilMs = now + LOCKOUT_MS;
+                        }
+                    }
                 }
             } else {
-                hovered = touchHovered;
-                dwellProgress = 0f;
+                hitOnPanel = false;
+                hovered = -1;
                 hoverStartMs = 0L;
+                dwellProgress = 0f;
+                offPanelSinceMs = 0L;
             }
-            invalidate();
-            handler.postDelayed(this, 33);
+            if (open) {
+                renderAndUpload();
+                handler.postDelayed(this, 33);
+            }
         }
     };
 
@@ -186,9 +187,9 @@ public final class SceneMenuOverlay extends View {
         setVisibility(GONE);
         setClickable(true);
         setFocusable(true);
-        dimPaint.setColor(0xC4050714);
-        meshPaint.setFilterBitmap(true);
-        meshPaint.setAntiAlias(true);
+        setWillNotDraw(true); // transparent touch-capture layer; Vulkan renders the 3D panel
+        menuBitmap = Bitmap.createBitmap((int) VW, (int) VH, Bitmap.Config.ARGB_8888);
+        menuCanvas = new Canvas(menuBitmap);
         buildItems();
         loadThumbnails();
     }
@@ -205,7 +206,7 @@ public final class SceneMenuOverlay extends View {
                     if (bmp != null) thumbs[i] = bmp;
                 } catch (Throwable ignored) { }
             }
-            if (!destroyed) postInvalidate();
+            if (!destroyed) handler.post(() -> { if (open) renderAndUpload(); });
         }, "AmazingThumbs");
         t.setDaemon(true);
         t.start();
@@ -263,22 +264,16 @@ public final class SceneMenuOverlay extends View {
     public void open() {
         if (open) return;
         open = true;
-        hovered = -1; touchHovered = -1; hoverStartMs = 0L; dwellProgress = 0f; lockoutUntilMs = 0L;
-        gazeX = gazeTargetX = VW * 0.5f;
-        gazeY = gazeTargetY = VH * 0.5f;
-        hasGaze = false;
-        hasGazeRef = false;
-        gazeClampedSinceMs = 0L;
-        lastYawDeg = 0f; lastPitchDeg = 0f;
-        // Anchor the menu to the most recent head pose immediately so the reticle is live even
-        // before the next sensor sample arrives.
-        if (gazeAvailable && lastRight != null) {
-            refRight = lastRight; refUp = lastUp; refFwd = lastFwd;
-            hasGazeRef = true;
-            hasGaze = true;
-        }
+        hovered = -1;
+        hoverStartMs = 0L;
+        dwellProgress = 0f;
+        lockoutUntilMs = 0L;
+        offPanelSinceMs = 0L;
+        hitOnPanel = false;
+        hitX = VW * 0.5f;
+        hitY = VH * 0.5f;
         setVisibility(VISIBLE);
-        invalidate();
+        renderAndUpload();
         handler.removeCallbacks(tick);
         handler.post(tick);
     }
@@ -287,111 +282,53 @@ public final class SceneMenuOverlay extends View {
     public void setGazeAvailable(boolean available) {
         gazeAvailable = available;
         if (!available) {
-            hasGaze = false;
-            hasGazeRef = false;
-            hovered = touchHovered;
+            hitOnPanel = false;
+            offPanelSinceMs = 0L;
+            hovered = -1;
             hoverStartMs = 0L;
             dwellProgress = 0f;
-            gazeClampedSinceMs = 0L;
         }
-        if (open) invalidate();
+        if (open) renderAndUpload();
     }
 
-    /** Re-anchors the gaze reference pose to the current head orientation (reticle returns to centre). */
+    /** Re-anchors the 3D panel in front of the current view. */
     public void recenterGaze() {
-        hasGazeRef = false;
-        hasGaze = false;
-        gazeClampedSinceMs = 0L;
-        gazeX = gazeTargetX = VW * 0.5f;
-        gazeY = gazeTargetY = VH * 0.5f;
+        activity.recenterMenuPose();
+        offPanelSinceMs = 0L;
         hovered = -1;
         hoverStartMs = 0L;
         dwellProgress = 0f;
-        lockoutUntilMs = 0L;
-        lastYawDeg = 0f;
-        lastPitchDeg = 0f;
-        if (gazeAvailable && lastRight != null) {
-            refRight = lastRight; refUp = lastUp; refFwd = lastFwd;
-            hasGazeRef = true;
-            hasGaze = true;
-        }
-        invalidate();
+        lockoutUntilMs = System.currentTimeMillis() + LOCKOUT_MS;
+        if (open) renderAndUpload();
     }
 
     public void close() {
-        if (!open) {
-            setVisibility(GONE);
-            return;
+        if (open) {
+            open = false;
+            hovered = -1;
+            hoverStartMs = 0L;
+            dwellProgress = 0f;
+            offPanelSinceMs = 0L;
+            hitOnPanel = false;
+            handler.removeCallbacks(tick);
         }
-        open = false;
-        hovered = -1; touchHovered = -1; dwellProgress = 0f;
-        handler.removeCallbacks(tick);
-        hasGaze = false; hasGazeRef = false; gazeClampedSinceMs = 0L;
+        NativeBridge.setMenuState(false, false);
         setVisibility(GONE);
     }
 
     public void refreshAudio() {
-        if (open) invalidate();
+        if (open) renderAndUpload();
     }
 
     public void shutdown() {
         destroyed = true;
         handler.removeCallbacks(tick);
+        try { NativeBridge.setMenuState(false, false); } catch (Throwable ignored) { }
         for (int i = 0; i < thumbs.length; i++) {
             if (thumbs[i] != null) { try { thumbs[i].recycle(); } catch (Throwable ignored) { } thumbs[i] = null; }
         }
         if (menuBitmap != null) { try { menuBitmap.recycle(); } catch (Throwable ignored) { } menuBitmap = null; menuCanvas = null; }
     }
-
-    // ------------------------------------------------------------------ gaze math
-    /** Feed a screen-remapped rotation matrix (columns = screen axes in world space). */
-    public void onRotation(float[] rot) {
-        if (rot == null || rot.length < 9) return;
-        float[] c0 = {rot[0], rot[3], rot[6]};
-        float[] c1 = {rot[1], rot[4], rot[7]};
-        float[] right = normalize(c0);
-        float d = dot(c1, right);
-        float[] up = normalize(new float[]{c1[0] - right[0] * d, c1[1] - right[1] * d, c1[2] - right[2] * d});
-        float[] fwd = normalize(cross(up, right));
-        up = normalize(cross(right, fwd));
-        lastRight = right; lastUp = up; lastFwd = fwd;
-        if (!open || activity.outputMode() != 1 || !gazeAvailable) return;
-        if (!hasGazeRef) {
-            refRight = lastRight; refUp = lastUp; refFwd = lastFwd;
-            hasGazeRef = true;
-            lastYawDeg = 0f; lastPitchDeg = 0f;
-            gazeTargetX = VW * 0.5f; gazeTargetY = VH * 0.5f;
-            hasGaze = true;
-            return;
-        }
-        float yf = dot(fwd, refFwd);
-        float yaw = (float) Math.toDegrees(Math.atan2(dot(fwd, refRight), yf));
-        float pitch = (float) Math.toDegrees(Math.asin(clamp(dot(fwd, refUp), -1f, 1f)));
-        lastYawDeg = yaw; lastPitchDeg = pitch;
-        float nx = clamp(yaw / GAZE_YAW_DEG, -1f, 1f);
-        float ny = clamp(pitch / GAZE_PITCH_DEG, -1f, 1f);
-        // Cover the complete panel, including the header buttons (FLAT / RECENTER / CLOSE).
-        gazeTargetX = VW * 0.5f + nx * (VW * 0.5f - GAZE_MARGIN);
-        gazeTargetY = VH * 0.5f - ny * (VH * 0.5f - GAZE_MARGIN);
-        boolean clamped = Math.abs(nx) >= 0.999f || Math.abs(ny) >= 0.999f;
-        if (clamped) {
-            if (gazeClampedSinceMs == 0L) gazeClampedSinceMs = System.currentTimeMillis();
-        } else {
-            gazeClampedSinceMs = 0L;
-        }
-        hasGaze = true;
-    }
-
-    private static float[] normalize(float[] v) {
-        float len = (float) Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-        if (len < 1e-6f) return new float[]{1, 0, 0};
-        return new float[]{v[0] / len, v[1] / len, v[2] / len};
-    }
-    private static float dot(float[] a, float[] b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-    private static float[] cross(float[] a, float[] b) {
-        return new float[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
-    }
-    private static float clamp(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
     // ------------------------------------------------------------------ item lookup & activation
     private static boolean withinExpanded(RectF r, float x, float y, float margin) {
@@ -489,158 +426,40 @@ public final class SceneMenuOverlay extends View {
         }
     }
 
-    // ------------------------------------------------------------------ touch
+    // ------------------------------------------------------------------ texture paint + upload
+    private static float clamp(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
     private static final class Viewport {
-        float ox, oy, scale, regionX, regionW;
+        float ox, oy, scale;
     }
 
-    private Viewport viewportForPoint(float sx, float sy) {
-        boolean vr = activity.outputMode() == 1;
+    private void renderAndUpload() {
+        if (destroyed || menuBitmap == null || menuCanvas == null) return;
+        menuCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
+        activity.pullStats(stats);
         Viewport vp = new Viewport();
-        float w = Math.max(1, getWidth()), h = Math.max(1, getHeight());
-        if (vr) {
-            int eye = sx < w * 0.5f ? 0 : 1;
-            vp.regionX = eye * w * 0.5f;
-            vp.regionW = w * 0.5f;
-            vp.scale = Math.min(vp.regionW / VW, h / VH);
-            vp.ox = vp.regionX + (vp.regionW - VW * vp.scale) * 0.5f;
-            vp.oy = (h - VH * vp.scale) * 0.5f;
-        } else {
-            vp.regionX = 0; vp.regionW = w;
-            vp.scale = Math.min(w / VW, h / VH);
-            vp.ox = (w - VW * vp.scale) * 0.5f;
-            vp.oy = (h - VH * vp.scale) * 0.5f;
-        }
-        return vp;
-    }
-
-    // ------------------------------------------------------------------ lens warp (matches shaders/post.frag vrWarp)
-    private static void vrWarp(float lx, float ly, float aspect, float k, float[] out) {
-        float cx = (lx - 0.5f) * 2f * aspect, cy = (ly - 0.5f) * 2f;
-        float r2 = cx * cx + cy * cy;
-        float f = 1f + k * r2 + 0.30f * k * k * r2 * r2;
-        out[0] = (cx * f) / (2f * aspect) + 0.5f;
-        out[1] = (cy * f) / 2f + 0.5f;
-    }
-
-    private static void invVrWarp(float u, float v, float aspect, float k, float[] out) {
-        float sx = (u - 0.5f) * 2f * aspect, sy = (v - 0.5f) * 2f;
-        float px = sx, py = sy;
-        for (int i = 0; i < 7; i++) {
-            float r2 = px * px + py * py;
-            float f = 1f + k * r2 + 0.30f * k * k * r2 * r2;
-            px = sx / f;
-            py = sy / f;
-        }
-        out[0] = px / (2f * aspect) + 0.5f;
-        out[1] = py / 2f + 0.5f;
-    }
-
-    private float[] touchToVirtual(float sx, float sy) {
-        float w = Math.max(1, getWidth()), h = Math.max(1, getHeight());
-        boolean vr = activity.outputMode() == 1;
-        float vx, vy;
-        if (vr) {
-            float eyeW = w * 0.5f, eyeH = h;
-            int eye = sx < eyeW ? 0 : 1;
-            float localX = (sx - eye * eyeW) / eyeW;
-            float localY = sy / eyeH;
-            float aspect = eyeW / Math.max(1f, eyeH);
-            float k = clamp(activity.params[11], 0f, 0.45f);
-            ensureMenuBitmap(aspect);
-            float[] src = new float[2];
-            vrWarp(localX, localY, aspect, k, src);
-            float scale = Math.min(meshW / VW, meshH / VH);
-            float ox = (meshW - VW * scale) * 0.5f, oy = (meshH - VH * scale) * 0.5f;
-            vx = (src[0] * meshW - ox) / scale;
-            vy = (src[1] * meshH - oy) / scale;
-        } else {
-            Viewport vp = viewportForPoint(sx, sy);
-            vx = (sx - vp.ox) / vp.scale;
-            vy = (sy - vp.oy) / vp.scale;
-        }
-        return new float[]{vx, vy};
+        vp.ox = 0f;
+        vp.oy = 0f;
+        vp.scale = 1f;
+        drawMenu(menuCanvas, vp, activity.outputMode() == 1, 0);
+        NativeBridge.setMenuTexture(menuBitmap);
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (!open) return false;
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            float[] p = touchToVirtual(event.getX(), event.getY());
-            int idx = itemAt(p[0], p[1]);
-            if (idx >= 0) activate(items.get(idx));
-            return true;
+            float w = Math.max(1, getWidth()), h = Math.max(1, getHeight());
+            boolean hit = activity.pickMenu(event.getX() / w, event.getY() / h, pickBuf);
+            if (hit) {
+                int idx = itemAt(pickBuf[0], pickBuf[1]);
+                if (idx >= 0) activate(items.get(idx));
+            } else {
+                // Tapping outside the panel re-centres it in front of the current view.
+                recenterGaze();
+            }
         }
         return true;
-    }
-
-    // ------------------------------------------------------------------ draw
-    private void ensureMenuBitmap(float aspect) {
-        int th = MENU_BMP_H;
-        int tw = Math.max(600, Math.round(th * aspect));
-        if (menuBitmap == null || meshW != tw || meshH != th) {
-            if (menuBitmap != null) { try { menuBitmap.recycle(); } catch (Throwable ignored) { } }
-            menuBitmap = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888);
-            menuCanvas = new Canvas(menuBitmap);
-            meshW = tw;
-            meshH = th;
-            meshAspect = 0f;
-            meshK = Float.NaN;
-        }
-    }
-
-    private void ensureMesh(float aspect, float k, float eyeW, float eyeH) {
-        if (meshVerts != null && Math.abs(aspect - meshAspect) < 1e-4f && Math.abs(k - meshK) < 1e-4f) return;
-        float[] verts = new float[(MESH_COLS + 1) * (MESH_ROWS + 1) * 2];
-        if (warpDest == null) warpDest = new float[2];
-        int p = 0;
-        for (int j = 0; j <= MESH_ROWS; j++) {
-            float v = j / (float) MESH_ROWS;
-            for (int i = 0; i <= MESH_COLS; i++) {
-                float u = i / (float) MESH_COLS;
-                invVrWarp(u, v, aspect, k, warpDest);
-                verts[p++] = warpDest[0] * eyeW;
-                verts[p++] = warpDest[1] * eyeH;
-            }
-        }
-        meshVerts = verts;
-        meshAspect = aspect;
-        meshK = k;
-    }
-
-    @Override
-    protected void onDraw(Canvas canvas) {
-        super.onDraw(canvas);
-        if (!open) return;
-        boolean vr = activity.outputMode() == 1;
-        float w = Math.max(1, getWidth()), h = Math.max(1, getHeight());
-        activity.pullStats(stats);
-        if (vr) {
-            float eyeW = w * 0.5f, eyeH = h;
-            float aspect = eyeW / eyeH;
-            float k = clamp(activity.params[11], 0f, 0.45f);
-            ensureMenuBitmap(aspect);
-            menuCanvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
-            Viewport bvp = new Viewport();
-            bvp.regionW = meshW;
-            bvp.scale = Math.min(meshW / VW, meshH / VH);
-            bvp.ox = (meshW - VW * bvp.scale) * 0.5f;
-            bvp.oy = (meshH - VH * bvp.scale) * 0.5f;
-            drawMenu(menuCanvas, bvp, true, 0);
-            canvas.drawRect(0, 0, w, h, dimPaint);
-            ensureMesh(aspect, k, eyeW, eyeH);
-            for (int eye = 0; eye < 2; eye++) {
-                canvas.save();
-                canvas.clipRect(eye * eyeW, 0f, (eye + 1) * eyeW, h);
-                canvas.translate(eye * eyeW, 0f);
-                canvas.drawBitmapMesh(menuBitmap, MESH_COLS, MESH_ROWS, meshVerts, 0, null, 0, meshPaint);
-                canvas.restore();
-            }
-        } else {
-            canvas.drawRect(0, 0, w, h, dimPaint);
-            Viewport vp = viewportForPoint(0, 0);
-            drawMenu(canvas, vp, false, 0);
-        }
     }
 
     private void drawMenu(Canvas c, Viewport vp, boolean vr, int eye) {
@@ -657,10 +476,13 @@ public final class SceneMenuOverlay extends View {
         c.drawRoundRect(panelRect, 18, 18, stroke);
 
         // Header
-        text(c, "AMAZING // SCENE MENU", 24, 28, 17.5f, COL_ACCENT, tfMono, Paint.Align.LEFT);
-        String subtitle = !vr ? "TAP A SCENE THUMBNAIL · ADJUST SETTINGS LIVE"
-                : (gazeAvailable ? "LOOK AT A CARD OR SETTING · HOLD ~1.1 s TO SELECT"
-                                 : "NO HEAD TRACKING · TOUCH TO SELECT");
+        text(c, "AMAZING // 3D SCENE MENU", 24, 28, 17.5f, COL_ACCENT, tfMono, Paint.Align.LEFT);
+        String subtitle;
+        if (!vr) subtitle = "TAP A SCENE THUMBNAIL · ADJUST SETTINGS LIVE";
+        else if (!gazeAvailable) subtitle = "NO HEAD TRACKING · TOUCH TO SELECT";
+        else if (hitOnPanel) subtitle = "LOOK AT A CARD OR SETTING · HOLD ~1.1 s TO SELECT";
+        else subtitle = "LOOK AROUND TO PUT THE RETICLE ON THE 3D MENU";
+
         text(c, subtitle, 24, 44, 9.2f, COL_MUTED, tfMonoReg, Paint.Align.LEFT);
         // Header buttons: recenter (gaze), mode toggle (VR / FLAT) and close
         Item recenterItem = itemOfType(T_RECENTER);
@@ -678,9 +500,9 @@ public final class SceneMenuOverlay extends View {
             boolean closeHover = vr && hovered >= 0 && items.get(hovered) == closeItem;
             drawButton(c, closeItem.rect, "CLOSE ×", COL_BTN_HOVER, closeHover, false, 9.4f);
         }
-        if (vr && gazeAvailable && hasGazeRef) {
-            text(c, String.format(Locale.US, "GAZE YAW %+03.0f° PIT %+03.0f°", lastYawDeg, lastPitchDeg),
-                    523, 27, 7.6f, COL_DIM, tfMonoReg, Paint.Align.RIGHT);
+        if (vr) {
+            text(c, hitOnPanel ? "3D PANEL · TRACKING" : "3D PANEL · AIM TO FOCUS",
+                    523, 27, 7.4f, COL_DIM, tfMonoReg, Paint.Align.RIGHT);
         }
 
         // Scene cards
@@ -689,7 +511,7 @@ public final class SceneMenuOverlay extends View {
             if (item.type != T_SCENE) continue;
             int i = item.value;
             boolean selected = i == current;
-            boolean hover = (vr && hovered >= 0 && items.get(hovered) == item) || i == touchHovered;
+            boolean hover = vr && hovered >= 0 && items.get(hovered) == item;
             drawSceneCard(c, item.rect, i, selected, hover);
         }
 
@@ -776,27 +598,27 @@ public final class SceneMenuOverlay extends View {
                     36, 651, 7.8f, COL_MUTED, tfMonoReg, Paint.Align.LEFT);
         }
         String hint = !vr ? "17 SCENES · 10 FRONTIERS · TAP A CARD TO SWITCH · TAP CLOSE × TO RETURN"
-                : (gazeAvailable ? "17 SCENES · LOOK TO AIM · HOLD ~1.1 s · RECENTER IF RETICLE DRIFTS · TOUCH ALSO WORKS"
-                                 : "17 SCENES · NO HEAD TRACKING ON THIS DEVICE · TAP CARDS AND SETTINGS");
-        text(c, hint, 36, 676, 8.3f, COL_DIM, tfMonoReg, Paint.Align.LEFT);
+                : (gazeAvailable
+                   ? "17 SCENES · 3D PANEL FIXED IN SPACE · LOOK TO AIM · HOLD ~1.1 s · TAP OUTSIDE OR RECENTER TO RESET VIEW"
+                   : "17 SCENES · NO HEAD TRACKING ON THIS DEVICE · TAP CARDS AND SETTINGS");
+        text(c, hint, 36, 676, 8.0f, COL_DIM, tfMonoReg, Paint.Align.LEFT);
 
-        // Gaze cursor + dwell ring (VR). The cursor is drawn into the menu bitmap, so it receives
-        // the same barrel pre-distortion as the controls it points at.
-        if (vr && gazeAvailable && hasGaze) {
-            float cx = gazeX;
+        // Gaze reticle + dwell ring painted into the panel texture (so it is part of the 3D plane).
+        if (vr && gazeAvailable && hitOnPanel) {
+            float cx = hitX, cy = hitY;
             stroke.setStyle(Paint.Style.STROKE);
-            stroke.setStrokeWidth(2.6f);
+            stroke.setStrokeWidth(2.8f);
             stroke.setColor(0xFF42F5E6);
-            c.drawCircle(cx, gazeY, 15f, stroke);
+            c.drawCircle(cx, cy, 16f, stroke);
             stroke.setColor(0x88FFFFFF);
-            stroke.setStrokeWidth(1.4f);
-            c.drawCircle(cx, gazeY, 6f, stroke);
+            stroke.setStrokeWidth(1.5f);
+            c.drawCircle(cx, cy, 7f, stroke);
             fill.setColor(COL_ACCENT);
-            c.drawCircle(cx, gazeY, 2.6f, fill);
+            c.drawCircle(cx, cy, 2.8f, fill);
             if (dwellProgress > 0f) {
                 stroke.setColor(COL_GOLD);
-                stroke.setStrokeWidth(4f);
-                RectF arc = new RectF(cx - 20f, gazeY - 20f, cx + 20f, gazeY + 20f);
+                stroke.setStrokeWidth(4.2f);
+                RectF arc = new RectF(cx - 21f, cy - 21f, cx + 21f, cy + 21f);
                 c.drawArc(arc, -90f, 360f * dwellProgress, false, stroke);
             }
             if (hovered >= 0 && hovered < items.size() && dwellProgress > 0f) {

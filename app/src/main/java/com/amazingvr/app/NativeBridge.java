@@ -1,6 +1,7 @@
 package com.amazingvr.app;
 
 import android.content.res.AssetManager;
+import android.graphics.Bitmap;
 import android.view.Surface;
 
 /** JNI entry points into the native Vulkan renderer. */
@@ -25,6 +26,10 @@ public final class NativeBridge {
     public static native void setPointer(float x, float y, float dx, float dy, int action);
     public static native void resetView();
     public static native void resetCamera();
+    public static native void setMenuState(boolean visible, boolean recenter);
+    public static native void setMenuTexture(Bitmap bitmap);
+    public static native void getMenuHit(float[] out);
+    public static native boolean pickMenu(float sx, float sy, float[] out);
     public static native void getStats(float[] out);
     public static native String getRendererInfo();
 }

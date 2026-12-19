@@ -18,6 +18,11 @@ layout(set = 0, binding = 0, std140) uniform UBO {
     vec4 fx2;         // view index, view aspect, eye, variant
     vec4 style;       // style param, focus, extra x, extra y
     vec4 misc;        // palette blend, motion gain, sensors, unused
+    vec4 menuCenterW; // xyz = world-space menu panel centre, w = half width
+    vec4 menuRight;   // xyz = menu right axis, w = half height
+    vec4 menuUp;      // xyz = menu up axis, w = visible flag
+    vec4 menuNormal;  // xyz = panel normal pointing at the viewer, w = opacity
+    vec4 menuMisc;    // x = projection aspect, y = tan(fovY/2), z,w = unused
 } u;
 
 const float MD_PI = 3.141592653589793;

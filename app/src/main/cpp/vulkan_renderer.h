@@ -39,6 +39,10 @@ public:
     void setPointer(float x, float y, float dx, float dy, int action);
     void resetView();
     void resetCamera();
+    void setMenuState(bool visible, bool recenter);
+    void setMenuTexture(int width, int height, const uint8_t* rgba, int stride);
+    void getMenuHit(float* out);
+    bool pickMenu(float sx, float sy, float* out);
     void getStats(float* out);
     std::string rendererInfo();
 

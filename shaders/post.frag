@@ -22,6 +22,11 @@ layout(set = 0, binding = 0, std140) uniform PostUBO {
     vec4 fx2;         // x = swap W, y = swap H, z = eyeAspect, w = lens k
     vec4 style;       // x = mirror opacity, y = depth opacity, z = LUT alpha, w = fader alpha
     vec4 misc;        // x = mirror X count, y = mirror Y count, z = LUT select, w = bloom threshold
+    vec4 menuCenterW; // xyz = world-space menu panel centre, w = half width
+    vec4 menuRight;   // xyz = menu right axis, w = half height
+    vec4 menuUp;      // xyz = menu up axis, w = visible flag
+    vec4 menuNormal;  // xyz = panel normal pointing at the viewer, w = opacity
+    vec4 menuMisc;    // x = projection aspect, y = tan(fovY/2), z,w = unused
 } p;
 
 layout(set = 0, binding = 1) uniform sampler2D uScene;
@@ -29,6 +34,7 @@ layout(set = 0, binding = 2) uniform sampler2D uBloomHalf;
 layout(set = 0, binding = 3) uniform sampler2D uBloomWide;
 layout(set = 0, binding = 4) uniform sampler2D uDepth;
 layout(set = 0, binding = 5) uniform sampler2DArray uCube;
+layout(set = 0, binding = 6) uniform sampler2D uMenu;
 
 layout(location = 0) in vec2 vUv;
 layout(location = 0) out vec4 outColor;
@@ -225,6 +231,37 @@ vec3 finish(vec3 col, vec2 vigUV, vec2 grainUV) {
     return clamp(col, 0.0, 1.0);
 }
 
+// World-space interactive menu panel. The UI is a textured 3D quad anchored in front of the
+// viewer (fixed in the scene, not head-locked), sampled by the same per-eye ray that drew the
+// frame so it receives correct stereo parallax and lens pre-distortion.
+vec3 overlayMenu(vec3 col, vec2 sceneUV, bool vr, float eye) {
+    if (p.menuUp.w < 0.5) return col;
+    // VR passes the atlas eye UV from vrScene(); convert to eye-local 0..1 UV.
+    if (vr) sceneUV.x = sceneUV.x * 2.0 - eye;
+    vec3 ro = vec3(0.0);
+    if (vr) ro = p.camRight.xyz * ((eye < 0.5 ? -0.5 : 0.5) * 0.064);
+    float aspect = p.menuMisc.x;
+    float tanHalf = p.menuMisc.y;
+    vec2 ndc = vec2(sceneUV.x * 2.0 - 1.0, 1.0 - sceneUV.y * 2.0);
+    vec3 rd = normalize(p.camFwd.xyz + p.camRight.xyz * (ndc.x * aspect * tanHalf)
+                        + p.camUp.xyz * (ndc.y * tanHalf));
+    float denom = dot(rd, p.menuNormal.xyz);
+    if (denom > -1e-4) return col;
+    float t = dot(p.menuCenterW.xyz - ro, p.menuNormal.xyz) / denom;
+    if (t <= 0.0) return col;
+    vec3 pt = ro + rd * t;
+    vec3 local = pt - p.menuCenterW.xyz;
+    float u = dot(local, p.menuRight.xyz) / max(1e-4, p.menuCenterW.w);
+    float v = dot(local, p.menuUp.xyz) / max(1e-4, p.menuRight.w);
+    if (u < -1.0 || u > 1.0 || v < -1.0 || v > 1.0) return col;
+    vec2 uv = vec2(u * 0.5 + 0.5, 0.5 - v * 0.5);
+    vec4 m = texture(uMenu, uv);
+    // Bitmap pixels are premultiplied RGBA.
+    float opacity = clamp(p.menuNormal.w, 0.0, 1.0);
+    float a = clamp(m.a * opacity, 0.0, 1.0);
+    return col * (1.0 - a) + m.rgb * opacity;
+}
+
 void main() {
     float mode = p.resolution.w;
     float mirrorOpacity = clamp(p.style.x, 0.0, 1.0);
@@ -294,6 +331,7 @@ void main() {
         if (p.style.y > 0.001) col = applyDepthGrade(col, sceneUV);
         col += bloom * bloomInt * 0.42;
         col = finish(col, vUv, vUv);
+        col = overlayMenu(col, vUv, false, 0.0);
         outColor = vec4(col, 1.0);
     } else {
         // ============================ VR STEREO ===========================
@@ -315,8 +353,11 @@ void main() {
         }
         if (p.style.y > 0.001) col = applyDepthGrade(col, depthUV);
         col += bloom * bloomInt * 0.42;
-        // Per-eye lens vignette.
-        outColor = vec4(finish(col, local, local + vec2(eye * 0.37, 0.0)), 1.0);
+        // Per-eye lens vignette, then the world-space 3D menu panel sampled through the
+        // pre-distorted eye ray (gUV) so it lines up with the stereo scene.
+        vec3 finalCol = finish(col, local, local + vec2(eye * 0.37, 0.0));
+        finalCol = overlayMenu(finalCol, gUV, true, eye);
+        outColor = vec4(finalCol, 1.0);
     }
 #endif
 }

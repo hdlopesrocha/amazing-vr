@@ -88,10 +88,8 @@ public final class MainActivity extends Activity implements VulkanView.Listener 
         audioAnalyzer = new AudioAnalyzer(this);
         audioAnalyzer.setStatusListener((mode, detail) -> runOnUiThread(this::onAudioSourceChanged));
 
-        sensors = new SensorController(this, (rot, gyro, accel, linear) -> {
-            NativeBridge.setSensors(rot, gyro, accel, linear);
-            if (sceneMenu != null) sceneMenu.onRotation(rot);
-        });
+        sensors = new SensorController(this, (rot, gyro, accel, linear) ->
+                NativeBridge.setSensors(rot, gyro, accel, linear));
         if (sceneMenu != null) sceneMenu.setGazeAvailable(sensors.hasRotationSensor());
 
         // Push defaults as soon as the renderer may already exist.
@@ -290,8 +288,23 @@ public final class MainActivity extends Activity implements VulkanView.Listener 
         if (sceneMenu == null || sceneMenu.isOpen()) return;
         overlay.cancelOverlayAutoHide();
         overlay.setUiVisible(false);
+        // Anchor the 3D world-space panel to the current camera forward and show it.
+        NativeBridge.setMenuState(true, true);
         sceneMenu.open();
         Log.i(TAG, "scene menu opened mode=" + outputMode);
+    }
+
+    /** Re-anchors the 3D menu panel to the current camera forward (native side). */
+    public void recenterMenuPose() {
+        NativeBridge.setMenuState(true, true);
+    }
+
+    public void pullMenuHit(float[] out) {
+        NativeBridge.getMenuHit(out);
+    }
+
+    public boolean pickMenu(float sx, float sy, float[] out) {
+        return NativeBridge.pickMenu(sx, sy, out);
     }
 
     public void closeSceneMenu() {
