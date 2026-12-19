@@ -352,7 +352,7 @@ export const outputs = [
     tag: 'Single view',
     image: 'media/screens/01_lotus_mandala.webp',
     description:
-      'One 64° vertical FOV camera with the full glass control surface. Hide the UI for a clean VJ frame, or drag anywhere to look and fire the nozzle pointer.',
+      'One 64° vertical FOV camera with the full glass control surface. Hide the UI for a clean VJ frame, drag anywhere to look and fire the nozzle pointer, and tap the screen to recentre the camera on the current forward direction.',
     specs: ['64° vertical FOV', '≈ 108° horizontal at 20:9', 'Drag + gyro look', 'Hideable UI'],
     accent: '#42f5e6',
   },

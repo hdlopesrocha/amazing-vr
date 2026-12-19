@@ -38,6 +38,7 @@ public:
     void setAudio(const float* audio, int n);
     void setPointer(float x, float y, float dx, float dy, int action);
     void resetView();
+    void resetCamera();
     void getStats(float* out);
     std::string rendererInfo();
 

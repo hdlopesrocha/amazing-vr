@@ -106,6 +106,11 @@ Java_com_amazingvr_app_NativeBridge_resetView(JNIEnv*, jclass) {
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_amazingvr_app_NativeBridge_resetCamera(JNIEnv*, jclass) {
+    if (gRenderer) gRenderer->resetCamera();
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_amazingvr_app_NativeBridge_getStats(JNIEnv* env, jclass, jfloatArray out) {
     if (!out) return;
     float stats[24] = {0};

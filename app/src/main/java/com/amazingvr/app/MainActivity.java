@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.View;
@@ -44,6 +45,13 @@ public final class MainActivity extends Activity implements VulkanView.Listener 
     private int pendingAudioAction = AUDIO_ACTION_NONE;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final float[] statsScratch = new float[24];
+    // Canvas tap-vs-drag tracking (a short click with little movement recenters the camera).
+    private static final float TAP_SLOP = 0.022f;
+    private static final long TAP_MAX_MS = 380L;
+    private boolean canvasGestureActive = false;
+    private boolean canvasGestureMoved = false;
+    private float canvasDownX = 0f, canvasDownY = 0f;
+    private long canvasDownMs = 0L;
     private int effectIndex = 0;
     private int outputMode = 0; // 0 flat/VJ, 1 stereo VR, 2 equirect 360, 3 fulldome
     private boolean autoTour = false;
@@ -191,15 +199,45 @@ public final class MainActivity extends Activity implements VulkanView.Listener 
     @Override
     public void onCanvasTouch(int action, float x, float y, float dx, float dy) {
         if (sceneMenu != null && sceneMenu.isOpen()) return;
-        if (!overlay.isUiVisible()) {
-            if (action == 1) {
+        if (action == 1) {
+            if (!overlay.isUiVisible()) {
+                // A tap on the bare canvas reveals the UI / VR menu and also recentres.
                 if (outputMode == 1) openSceneMenu(); // one tap in VR opens the gaze scene menu
                 else overlay.showUi();
+                canvasGestureActive = false;
+                resetCamera();
+                return;
             }
+            canvasGestureActive = true;
+            canvasGestureMoved = false;
+            canvasDownX = x;
+            canvasDownY = y;
+            canvasDownMs = SystemClock.uptimeMillis();
+            NativeBridge.setPointer(x, y, dx, dy, action);
+            if (outputMode == 1) overlay.showUi(); // resets auto-hide timer in VR
             return;
         }
-        NativeBridge.setPointer(x, y, dx, dy, action);
-        if (outputMode == 1) overlay.showUi(); // resets auto-hide timer in VR
+        if (!canvasGestureActive) return;
+        if (action == 0) {
+            float ddx = x - canvasDownX, ddy = y - canvasDownY;
+            if (ddx * ddx + ddy * ddy > TAP_SLOP * TAP_SLOP) canvasGestureMoved = true;
+            NativeBridge.setPointer(x, y, dx, dy, action);
+            if (outputMode == 1) overlay.showUi();
+            return;
+        }
+        if (action == 2) {
+            boolean tap = !canvasGestureMoved
+                    && (SystemClock.uptimeMillis() - canvasDownMs) <= TAP_MAX_MS
+                    && overlay.isUiVisible();
+            NativeBridge.setPointer(x, y, dx, dy, action);
+            canvasGestureActive = false;
+            if (tap) resetCamera();
+        }
+    }
+
+    /** Recentres drag-look onto the latest sensor forward direction (no energy reset). */
+    public void resetCamera() {
+        NativeBridge.resetCamera();
     }
 
     // ---------------- Actions used by ControlOverlay / SceneMenuOverlay

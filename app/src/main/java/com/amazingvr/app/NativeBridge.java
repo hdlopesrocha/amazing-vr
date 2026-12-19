@@ -24,6 +24,7 @@ public final class NativeBridge {
     public static native void setAudio(float[] audio); // {level, bass, mid, treble, beat}
     public static native void setPointer(float x, float y, float dx, float dy, int action);
     public static native void resetView();
+    public static native void resetCamera();
     public static native void getStats(float[] out);
     public static native String getRendererInfo();
 }

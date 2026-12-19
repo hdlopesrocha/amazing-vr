@@ -388,6 +388,7 @@ struct VulkanRenderer::Impl {
     std::atomic<bool> running{false};
     std::atomic<uint32_t> pendingW{0}, pendingH{0};
     std::atomic<bool> resetViewRequested{false};
+    std::atomic<bool> resetCameraRequested{false};
     bool pendingResize = false;
     bool forceRecreateScene = false;
     std::thread thread;
@@ -1795,7 +1796,17 @@ struct VulkanRenderer::Impl {
             st.yawOffset = 0.0f; st.pitchOffset = 0.0f;
             st.energies[0] = 0.22f; st.energies[1] = 0.22f; st.energies[2] = 0.45f; st.energies[3] = 0.25f;
             st.reversal = 0.0f; st.havePrevMotion = false;
+            st.dragDX = 0.0f; st.dragDY = 0.0f;
             if (st.sensorsOn && st.haveSensor) { st.smoothBasis = st.targetBasis; st.baseCam = st.smoothBasis; }
+            st.ptrX = 0.5f; st.ptrY = 0.5f;
+        }
+        if (resetCameraRequested.exchange(false)) {
+            // Screen-tap recenter: clears drag look offsets and snaps back to the latest
+            // sensor forward direction without disturbing energy buffers or nozzle input.
+            st.yawOffset = 0.0f; st.pitchOffset = 0.0f;
+            st.dragDX = 0.0f; st.dragDY = 0.0f;
+            if (st.sensorsOn && st.haveSensor) { st.smoothBasis = st.targetBasis; st.baseCam = st.smoothBasis; }
+            else if (!st.haveSensor) { st.baseCam = CameraBasis{}; }
             st.ptrX = 0.5f; st.ptrY = 0.5f;
         }
 
@@ -2736,6 +2747,10 @@ void VulkanRenderer::setPointer(float x, float y, float dx, float dy, int action
 
 void VulkanRenderer::resetView() {
     if (impl_) impl_->resetViewRequested = true;
+}
+
+void VulkanRenderer::resetCamera() {
+    if (impl_) impl_->resetCameraRequested = true;
 }
 
 void VulkanRenderer::getStats(float* out) {
