@@ -97,6 +97,11 @@ Java_com_amazingvr_app_NativeBridge_setAudio(JNIEnv* env, jclass, jfloatArray au
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_amazingvr_app_NativeBridge_setDisplayMetrics(JNIEnv*, jclass, jfloat xdpi, jfloat ydpi) {
+    if (gRenderer) gRenderer->setDisplayMetrics(xdpi, ydpi);
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_amazingvr_app_NativeBridge_setPointer(JNIEnv*, jclass, jfloat x, jfloat y, jfloat dx, jfloat dy, jint action) {
     if (gRenderer) gRenderer->setPointer(x, y, dx, dy, action);
 }

@@ -18,9 +18,9 @@ Rules:
 - Never publish debug or unsigned APKs; never move, delete or reuse a published tag — bump the version instead.
 - Keep the user-facing website, release workflow, release notes and portfolio links aligned with these asset names.
 - For this repository `<App>` is `amazing` (lowercase): `amazing-vX.Y.Z.apk` and `amazing-latest.apk`, for example:
-  - `amazing-v1.4.1.apk`
+  - `amazing-v1.4.2.apk`
   - `amazing-latest.apk`
-  - `amazing-v1.4.1.aab`
+  - `amazing-v1.4.2.aab`
   - latest URL: `https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk`
 
 ## Release procedure

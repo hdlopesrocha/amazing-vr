@@ -36,6 +36,7 @@ public:
     void setParams(const float* p, int n);
     void setSensors(const float* rot, const float* gyro, const float* accel, const float* linear);
     void setAudio(const float* audio, int n);
+    void setDisplayMetrics(float xdpi, float ydpi);
     void setPointer(float x, float y, float dx, float dy, int action);
     void resetView();
     void resetCamera();

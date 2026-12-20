@@ -14,49 +14,49 @@ A **native Android Vulkan app** built around the rendering-architecture, visual-
 
 ## 1. Run it
 
-### Published release (v1.4.1 — signed, GitHub Releases + GitHub Pages)
+### Published release (v1.4.2 — signed, GitHub Releases + GitHub Pages)
 
 - **Web showcase (GitHub Pages):** <https://hdlopesrocha.github.io/amazing-vr/>
-- **GitHub Release:** <https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.4.1>
-- **Source repository:** <https://github.com/hdlopesrocha/amazing-vr> (`master`, tag `v1.4.1`) · published site branch: `gh-pages`
+- **GitHub Release:** <https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.4.2>
+- **Source repository:** <https://github.com/hdlopesrocha/amazing-vr> (`master`, tag `v1.4.2`) · published site branch: `gh-pages`
 - **Always-latest APK:** <https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk>
-- **Versioned APK:** <https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.1/amazing-v1.4.1.apk>
+- **Versioned APK:** <https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.2/amazing-v1.4.2.apk>
 
 Release assets (staged in `releases/`, attached to the GitHub Release, and linked from the web app):
 
 | Asset | Purpose |
 |---|---|
-| `amazing-v1.4.1.apk` | Signed, zipaligned APK pinned to this release (1.51 MB) |
+| `amazing-v1.4.2.apk` | Signed, zipaligned APK pinned to this release (1.51 MB) |
 | `amazing-latest.apk` | Byte-identical “latest” alias; `/releases/latest/download/amazing-latest.apk` always resolves to the newest release |
-| `amazing-v1.4.1.aab` | Signed Android App Bundle for Play Console upload (1.29 MB) |
+| `amazing-v1.4.2.aab` | Signed Android App Bundle for Play Console upload (1.29 MB) |
 | `SHA256SUMS` / `RELEASE_NOTES.md` | Checksums and release notes |
 
 ```bash
 # install the published APK
-curl -L -o amazing-v1.4.1.apk \
-  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.1/amazing-v1.4.1.apk
-adb install -r amazing-v1.4.1.apk
+curl -L -o amazing-v1.4.2.apk \
+  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.2/amazing-v1.4.2.apk
+adb install -r amazing-v1.4.2.apk
 adb shell am start -n com.amazingvr.app/.MainActivity
 ```
 
 Release details:
 
-- `versionName 1.4.1`, `versionCode 9`, `minSdk 28`, `targetSdk 35`, ABIs `arm64-v8a` + `x86_64`, `debuggable=false`.
+- `versionName 1.4.2`, `versionCode 10`, `minSdk 28`, `targetSdk 35`, ABIs `arm64-v8a` + `x86_64`, `debuggable=false`.
 - Signed with APK Signature Scheme v2 (RSA 4096), zipalign 4-byte verified.
 - APK signer cert SHA-256: `28b11141fd6c074290500d8e635adf783296cd8cc0c38924ffab9eeec5d859f9`.
-- APK SHA-256: `e96b2095531cd8d0a9689fc257003d24ed00fa3a70d8700f0e13895566287b15` (both `amazing-v1.4.1.apk` and `amazing-latest.apk`).
+- APK SHA-256: `2e078db41588c9ad62c373879aaf517c71412c217913c0755f3b4d4356c4a0a2` (both `amazing-v1.4.2.apk` and `amazing-latest.apk`).
 - Signing key: `keystore/amazing-release.jks` (alias `amazing`); credentials: `keystore.properties`. Both are excluded from version control via `.gitignore` — **back them up** and keep them private; use the same key for every future update. The signed release binaries in `releases/` are committed so the CI release workflow never needs the signing key.
 
 Reproduce or refresh the release package after changes:
 
 ```bash
 ./scripts/build_shaders.sh     # only if shaders/ changed
-./scripts/publish_release.sh   # build + verify + stage amazing-v1.4.1.apk, amazing-latest.apk, amazing-v1.4.1.aab, SHA256SUMS
-git add releases && git commit -m "release: v1.4.1" && git tag v1.4.1
+./scripts/publish_release.sh   # build + verify + stage amazing-v1.4.2.apk, amazing-latest.apk, amazing-v1.4.2.aab, SHA256SUMS
+git add releases && git commit -m "release: v1.4.2" && git tag v1.4.2
 git push origin master --tags
 ```
 
-- Pushing tag `v*` triggers **`.github/workflows/release.yml` (Release APK)**, which verifies the staged assets and creates/updates the GitHub Release with `amazing-v1.4.1.apk`, `amazing-latest.apk`, `amazing-v1.4.1.aab` and `SHA256SUMS`.
+- Pushing tag `v*` triggers **`.github/workflows/release.yml` (Release APK)**, which verifies the staged assets and creates/updates the GitHub Release with `amazing-v1.4.2.apk`, `amazing-latest.apk`, `amazing-v1.4.2.aab` and `SHA256SUMS`.
 - Pushing `master` triggers **`.github/workflows/pages.yml` (Deploy Vue showcase)**, which builds the Vue app and force-pushes the static bundle to `gh-pages`. GitHub Pages (Settings → Pages → Deploy from a branch → `gh-pages` / root) publishes it at <https://hdlopesrocha.github.io/amazing-vr/>.
 
 ### Debug build
@@ -124,7 +124,7 @@ A companion **Vue 3 + Vite** landing site lives in `web/` and is published to Gi
   ```
 - **Download from the web app:** the **Download APK** buttons link to GitHub Releases:
   - Header/hero → `https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk`
-  - Download panel → versioned `amazing-v1.4.1.apk`, latest alias `amazing-latest.apk`, AAB `amazing-v1.4.1.aab`, `SHA256SUMS`, release notes.
+  - Download panel → versioned `amazing-v1.4.2.apk`, latest alias `amazing-latest.apk`, AAB `amazing-v1.4.2.aab`, `SHA256SUMS`, release notes.
   The APK/AAB are hosted on GitHub Releases rather than duplicated inside GitHub Pages. `web/scripts/sync-assets.mjs` verifies the staged artifacts against `SHA256SUMS`, keeps `amazing-latest.apk` byte-identical to the versioned APK, and generates `web/public/downloads/release.json` (version, sizes, hashes, signer cert, GitHub URLs) which the site fetches at runtime.
 - **Content:** hero with auto-advancing 6-effect carousel and APK CTA; full 17-effect explorer with filter tabs and detail modal (report basis, mechanism bullets, systems); sensor-lab section with copyable ADB commands and an interactive simulated telemetry instrument (spin/reversal/shake/settle); four output modes + post chain; five-stage frame graph, implementation stats and scope caveats; download panel with pinned/latest APK, AAB, SHA-256 copy, signer fingerprint, install steps and controls preview. Fully responsive, keyboard accessible, reduced-motion aware.
 - **Images:** 17 clean captures (2400×1080 on the dev machine, git-ignored under `docs/screenshots/hd/`) are converted by `python3 scripts/optimize_web_images.py` into ~1.3 MB of committed WebP derivatives in `docs/screenshots/web/`; website verification captures live in `docs/web/`. Details in `web/README.md`.
@@ -267,7 +267,7 @@ Audio drive uses a `pow(v, 0.65) × 1.15` response curve; Alchemy buffers stay d
 | Mode | Implementation |
 |---|---|
 | **Flat / VJ** | One camera, 64° vertical FOV (≈ 108° horizontal at 20:9), FOV-aspect-corrected. Drag/sensor look, glass HUD and the world-space 3D scene menu panel. |
-| **VR** | Two viewports rendered into a stereo HDR target (`2 × per-eye width × height`), each eye at half swapchain width (per-eye aspect 1.11 at 20:9) and offset by IPD along camera right, VR FOV 84°. Post shader applies per-eye **barrel lens pre-distortion** (`k` slider, default 0.17, with quartic term), **chromatic aberration** (R/B sampled with k×0.93/1.075), lens-edge fade/vignette and grain. All 17 effects share the per-eye camera: geometry scenes use `viewProj`/camera basis, and the 12 procedural stage scenes ray-cast the per-eye view ray onto a world-space stage plane at `z = -2.65`, so head tracking and stereo parallax work everywhere. Entering VR opens the **world-space 3D scene menu** — a stereo-parallax Vulkan panel lens-warped with the same `vrWarp` mapping (17 thumbnails + live settings, gaze/dwell + touch) — and closes to a clean SBS view. Suitable for a phone-in-Cardboard style viewer with gyro head-look. |
+| **VR** | Two viewports rendered into a stereo HDR target (`2 × per-eye width × height`), each eye at half swapchain width (per-eye aspect 1.11 at 20:9) and offset by IPD along camera right, VR FOV 84°. Each eye's optical centre is shifted inward from the screen half centre to the nominal viewer-lens IPD (62 mm) using the display's physical DPI, so the stereo pair stays fusible on wide modern phones instead of diverging past the lenses. Post shader applies per-eye **barrel lens pre-distortion** (`k` slider, default 0.17, with quartic term), **chromatic aberration** (R/B sampled with k×0.93/1.075), lens-edge fade/vignette and grain. All 17 effects share the per-eye camera: geometry scenes use `viewProj`/camera basis, and the 12 procedural stage scenes ray-cast the per-eye view ray onto a world-space stage plane at `z = -2.65`, so head tracking and stereo parallax work everywhere. Entering VR opens the **world-space 3D scene menu** — a stereo-parallax Vulkan panel lens-warped with the same `vrWarp` mapping (17 thumbnails + live settings, gaze/dwell + touch) — and closes to a clean SBS view. Suitable for a phone-in-Cardboard style viewer with gyro head-look. |
 | **360° equirectangular** | Scene captured into a 6-layer HDR **cubemap array** (faces: +X, −X, +Y, −Y, +Z, −Z with explicit bases). Post shader selects a face by dominant direction component and computes face UV with the matching basis, so it does not depend on driver cubemap face conventions. 2:1 frame letterboxed into the window; `u = θ/2π + ½`, `v = ½ − φ/π`, matching Eq. (eq:equirect) of the report. Orientation follows sensors/drag; Mirror applies to the equirect coordinates. |
 | **Fulldome** | Same cubemap capture reprojected as an **equidistant azimuthal 180° dome master**: `r = |c|`, `θ = r·90°`, azimuth from screen angle, zenith = camera forward, horizon = rim. Circular 180° dome inside the square window with black surround and rim glow. |
 
@@ -313,9 +313,9 @@ app/src/main/java/com/amazingvr/app/
 app/src/main/assets/thumbs/  17 WebP scene thumbnails packaged for the menu
 .github/workflows/           release.yml (GitHub Release APK) + pages.yml (build → gh-pages → Pages)
 scripts/build_shaders.sh     GLSL → SPIR-V compiler (per-effect stage variants, two post variants)
-scripts/publish_release.sh   build + verify + stage amazing-v1.4.1.apk / amazing-latest.apk / amazing-v1.4.1.aab
+scripts/publish_release.sh   build + verify + stage amazing-v1.4.2.apk / amazing-latest.apk / amazing-v1.4.2.aab
 scripts/optimize_web_images.py  HD PNG captures → WebP derivatives for the Vue site
-releases/                    amazing-v1.4.1.apk, amazing-latest.apk, amazing-v1.4.1.aab, SHA256SUMS, RELEASE_NOTES.md (committed)
+releases/                    amazing-v1.4.2.apk, amazing-latest.apk, amazing-v1.4.2.aab, SHA256SUMS, RELEASE_NOTES.md (committed)
 docs/screenshots/            emulator captures (1600×720 originals, web/ WebP derivatives; hd/ local only)
 docs/web/                    Vue site preview captures (desktop + mobile)
 keystore/, keystore.properties  release signing key + credentials (git-ignored — back up privately)
@@ -353,11 +353,11 @@ All GPU scene pipelines share 12 UBO slots (stride aligned to `minUniformBufferO
 
 - Offline release build via `./scripts/publish_release.sh` (`./gradlew --offline assembleRelease bundleRelease`) → `BUILD SUCCESSFUL`.
 - `apksigner verify --verbose --print-certs` → Verifies, APK Signature Scheme v2 true, RSA 4096, 1 signer, certificate DN `CN=Amazing VR, OU=Release, O=Amazing, L=Local, ST=Local, C=US`, cert SHA-256 `28b11141fd6c074290500d8e635adf783296cd8cc0c38924ffab9eeec5d859f9`.
-- `zipalign -c 4` → OK. Manifest has no `debuggable` attribute; `aapt dump badging` confirms package `com.amazingvr.app`, label `Amazing`, versionName `1.4.1`, versionCode `9`, native ABIs `arm64-v8a` + `x86_64`; `aapt dump permissions` lists only the optional `android.permission.RECORD_AUDIO`.
+- `zipalign -c 4` → OK. Manifest has no `debuggable` attribute; `aapt dump badging` confirms package `com.amazingvr.app`, label `Amazing`, versionName `1.4.2`, versionCode `10`, native ABIs `arm64-v8a` + `x86_64`; `aapt dump permissions` lists only the optional `android.permission.RECORD_AUDIO`.
 - APK contents verified: `lib/arm64-v8a/libamazing.so`, `lib/x86_64/libamazing.so`, 28 compiled SPIR-V shaders and 17 WebP scene thumbnails (`assets/thumbs/`); asset scan confirms no legacy branding strings remain.
-- Byte-identical check: `amazing-v1.4.1.apk` and `amazing-latest.apk` share SHA-256 `e96b2095531cd8d0a9689fc257003d24ed00fa3a70d8700f0e13895566287b15`; `SHA256SUMS` also lists the signed `amazing-v1.4.1.aab` (`4cc34e089778894ad85aad31c8952361b64bbad9d8faa67a9c6a7c9bbee3b51a`).
-- Emulator runtime verification (Android 15 x86_64, SwiftShader Vulkan 1.3, 2400×1080) for v1.4.1: signed release installed; redesigned effect 14 (Parallax Zome) verified in flat mode with UI hidden and in stereo VR; filmstrip shows 8 rounded cards with the active frame following pointer; layered parallax and water ripples render cleanly. Prior v1.4.0 verification: injected band tests at frozen `simT` across all 17 effects confirmed independent visual response to bass-only, mid-only and high-only profiles; audio-level balancing retested; v1.3.1 verification covered per-eye VR aspect, all 17 VR scenes, stereo parallax and head-look. Microphone/file audio pickers remain compile/manifest-verified; the file FFT milliHertz sampling-rate bug was fixed; live microphone/music playback was not audible on the headless emulator.
-- Release artifacts: `releases/amazing-v1.4.1.apk`, `releases/amazing-latest.apk`, `releases/amazing-v1.4.1.aab`, `releases/SHA256SUMS`, `releases/RELEASE_NOTES.md` — attached to GitHub Release `v1.4.1`.
+- Byte-identical check: `amazing-v1.4.2.apk` and `amazing-latest.apk` share SHA-256 `2e078db41588c9ad62c373879aaf517c71412c217913c0755f3b4d4356c4a0a2`; `SHA256SUMS` also lists the signed `amazing-v1.4.2.aab` (`63b280ba494029e353bb796c4685125151fb144c0b87e2bea9d4b0ee78951980`).
+- Emulator runtime verification (Android 15 x86_64, SwiftShader Vulkan 1.3, 2400×1080 @ 420 dpi) for v1.4.2: signed release installed; stereo VR eye images shift inward ~87 px to align each eye optical centre with the 62 mm viewer-lens IPD, and the 3D menu panel plus gaze/touch picking follow the same offset. Prior v1.4.1 verification: signed release installed; redesigned effect 14 (Parallax Zome) verified in flat mode with UI hidden and in stereo VR; filmstrip shows 8 rounded cards with the active frame following pointer; layered parallax and water ripples render cleanly. Prior v1.4.0 verification: injected band tests at frozen `simT` across all 17 effects confirmed independent visual response to bass-only, mid-only and high-only profiles; audio-level balancing retested; v1.3.1 verification covered per-eye VR aspect, all 17 VR scenes, stereo parallax and head-look. Microphone/file audio pickers remain compile/manifest-verified; the file FFT milliHertz sampling-rate bug was fixed; live microphone/music playback was not audible on the headless emulator.
+- Release artifacts: `releases/amazing-v1.4.2.apk`, `releases/amazing-latest.apk`, `releases/amazing-v1.4.2.aab`, `releases/SHA256SUMS`, `releases/RELEASE_NOTES.md` — attached to GitHub Release `v1.4.2`.
 
 ## 8. Earlier debug verification log (performed on `emulator-5554`)
 
@@ -365,7 +365,7 @@ All GPU scene pipelines share 12 UBO slots (stride aligned to `minUniformBufferO
 - All 17 effects were selected via the carousel; each rendered, and logcat confirmed `effect -> N` transitions. Clean captures for the creative effects are in `docs/screenshots/`.
 - HUD verified: sensor labels `ROT+VEC · GYRO · ACCEL · LINEAR`; yaw/pitch, gyro/acc and energy bars update live.
 - Sensor test: setting emulator gyroscope to 2.2 rad/s + tilting gravity/magnetic field changed HUD to `GYRO 2.2 / YAW +21°`, camera rotated, heat rose; reversing gyro to −2.4 and shaking acceleration produced `MASS 0.56`, `ACC 11.2`, demonstrating reversal detection and motion modulation.
-- VR: stereo split-screen with per-eye projection, IPD, barrel pre-distortion, chromatic fringes; auto-hide produced a clean SBS frame; canvas tap restored the UI. v1.3.0 added the world-space 3D scene menu panel; v1.3.1 fixed the per-eye aspect and made every stage scene camera/stereo-aware; v1.4.0 adds per-effect bass/mid/high tuning across all 17 scenes; v1.4.1 redesigns Parallax Zome.
+- VR: stereo split-screen with per-eye projection, IPD, barrel pre-distortion, chromatic fringes; auto-hide produced a clean SBS frame; canvas tap restored the UI. v1.3.0 added the world-space 3D scene menu panel; v1.3.1 fixed the per-eye aspect and made every stage scene camera/stereo-aware; v1.4.0 adds per-effect bass/mid/high tuning across all 17 scenes; v1.4.1 redesigns Parallax Zome; v1.4.2 aligns each VR eye image with the viewer lens centres for binocular focus.
 - 360° and fulldome: rendered from the 6-face cubemap capture and reprojected correctly (screenshots `20_output_360_equirect.png`, `21_output_fulldome.png`).
 - Controls: sliders update labels & native params (Time Dilation drag verified at 0.43×); `MIRROR`, `DEPTH`, `LUT` toggles visibly fold and grade the frame; `PALETTE` cycles Color Story and disables auto-cycling; `AUTO TOUR` advanced 0→1→2 effects automatically in logcat.
 - `HIDE` / canvas-tap restores UI; `RESET` recentres camera and energies.

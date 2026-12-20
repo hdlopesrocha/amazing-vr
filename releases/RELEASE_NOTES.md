@@ -1,46 +1,35 @@
-# Amazing — v1.4.1 Release
+# Amazing — v1.4.2 Release
 
-**Tag:** `v1.4.1`
+**Tag:** `v1.4.2`
 **Package:** `com.amazingvr.app`
-**Version:** `1.4.1` (versionCode `9`)
+**Version:** `1.4.2` (versionCode `10`)
 **Min SDK:** 28 (Android 9) · **Target/Compile SDK:** 35 (Android 15)
 **Native ABIs:** `arm64-v8a`, `x86_64`
 **Renderer:** native C++20 + Vulkan 1.1 (no engine, no OpenXR runtime)
 **Build type:** Release, `debuggable=false`, non-minified, native `Release` CMake build, HDR16F + D32, signed and zipaligned.
 
 **Download from the web showcase:** https://hdlopesrocha.github.io/amazing-vr/
-**Release page:** https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.4.1
+**Release page:** https://github.com/hdlopesrocha/amazing-vr/releases/tag/v1.4.2
 
-## What's fixed in v1.4.1 — redesigned Parallax Zome
+## What's fixed in v1.4.2 — VR eye focus / optical alignment
 
-Effect 14 (G.8 **Parallax Zome**) was rebuilt into a clearer, stylised light-field
-lake landscape instead of the previous muddy blobs and cropped filmstrip:
+- **Per-eye optical-centre alignment** — each eye's rendered image is now shifted inward from
+  the physical screen half centre to the nominal viewer-lens IPD (62 mm), using the display's
+  physical DPI passed from Android. On wide 20:9 phones the half-screen centres sit much farther
+  apart than headset lenses; previously that forced the eyes to diverge and the stereo pair would
+  not fuse. On narrow displays the same calculation can shift slightly outward.
+- **Consistent across the whole VR frame** — the offset is applied to the lens pre-distortion centre,
+  edge fade/vignette, mirror fold, world-space 3D menu panel overlay and both touch/gaze menu
+  picking, so the scene, menu and reticle stay aligned with the lenses.
+- **Physical DPI bridge** — `MainActivity` forwards `DisplayMetrics.xdpi`/`ydpi` to the native
+  renderer; the shift is clamped to a safe range and falls back to zero when DPI is unavailable.
+- **README / web release metadata** — documented the lens-centre alignment and updated all
+  download links to `v1.4.2`.
 
-- **Far layer** — deep-to-warm twilight sky gradient, star field, layered drifting cloud
-  bands, segmented sun mandala with halo/petals/beads, wavy distant mountain silhouettes,
-  soft misted shoreline, a calm lake with sun reflection, broken golden ripple streaks and
-  subtle depth fade.
-- **Mid layer** — two faceted floating Zome island plateaus with layered strata and glowing
-  rims, a crisp 8/12-fold gold-rimmed rosette mandala with radial zome spokes and core glow,
-  two satin colour-shifting ribbons weaving across the scene, and floating orbs.
-- **Near layer** — two compact stylised foreground leaves framing the lower corners with
-  central veins, side veins, rim/specular highlights and aperture-driven edge defocus, plus
-  four soft bokeh orbs.
-- **Refocus / parallax** — far/mid/near disparity (0.12 / 0.52 / 1.0) driven by pointer drag,
-  motion and audio bands; refocus aperture now softens foreground edges without double-image
-  ghosting.
-- **Filmstrip** — 8 properly rounded light-field cards with correct cell aspect, clean gaps,
-  full-scene composition per view, distinct parallax view offsets, dimmed inactive cards and a
-  bright gold/cyan active frame + halo that follows the pointer.
-- **Framing in VR and flat** — sun, islands, rosette, ribbons, corner leaves and filmstrip are
-  composed to stay visible inside the corrected 1.11 per-eye VR framing as well as widescreen
-  flat/VJ mode.
-- **Music reactivity preserved** — bass expands islands/rosette and boosts lake shimmer/ripples,
-  mid drives cloud/layer drift, rosette/ribbon rotation and palette shifts, high sharpens sun
-  petals/rosette spokes, stars, ripple streaks and bokeh.
+## Included from v1.4.1 / v1.4.0 / v1.3.x
 
-## Included from v1.4.0 / v1.3.x
-
+- **Redesigned Parallax Zome** (v1.4.1) — layered lake landscape, floating Zome islands, rosette
+  mandala, ribbons, foreground leaves and 8-card light-field filmstrip.
 - **All 17 effects tuned by explicit bass/mid/high bands** (v1.4.0), with dynamic Alchemy
   buffers, balanced audio-driven bloom, and the Visualizer milliHertz sampling-rate fix.
 - **VR fixes** (v1.3.1): correct per-eye aspect, camera/stereo projection for all 12 stage scenes.
@@ -50,19 +39,19 @@ lake landscape instead of the previous muddy blobs and cropped filmstrip:
 
 | File | Purpose | Size | SHA-256 |
 |---|---|---|---|
-| `amazing-v1.4.1.apk` | Signed, zipaligned APK pinned to this release | 1,583,745 B (1.51 MB) | `e96b2095531cd8d0a9689fc257003d24ed00fa3a70d8700f0e13895566287b15` |
-| `amazing-latest.apk` | Byte-identical “latest” alias of the APK | 1,583,745 B (1.51 MB) | `e96b2095531cd8d0a9689fc257003d24ed00fa3a70d8700f0e13895566287b15` |
-| `amazing-v1.4.1.aab` | Signed Android App Bundle for Play Console upload (optional) | 1,349,899 B (1.29 MB) | `4cc34e089778894ad85aad31c8952361b64bbad9d8faa67a9c6a7c9bbee3b51a` |
+| `amazing-v1.4.2.apk` | Signed, zipaligned APK pinned to this release | 1,584,685 B (1.51 MB) | `2e078db41588c9ad62c373879aaf517c71412c217913c0755f3b4d4356c4a0a2` |
+| `amazing-latest.apk` | Byte-identical “latest” alias of the APK | 1,584,685 B (1.51 MB) | `2e078db41588c9ad62c373879aaf517c71412c217913c0755f3b4d4356c4a0a2` |
+| `amazing-v1.4.2.aab` | Signed Android App Bundle for Play Console upload (optional) | 1,351,687 B (1.29 MB) | `63b280ba494029e353bb796c4685125151fb144c0b87e2bea9d4b0ee78951980` |
 | `SHA256SUMS` | Machine-readable checksums | — | — |
 | `RELEASE_NOTES.md` | This file | — | — |
 
 ### Direct download URLs
 
-- Versioned APK: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.1/amazing-v1.4.1.apk`
+- Versioned APK: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.2/amazing-v1.4.2.apk`
 - Latest alias: `https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk`
-- App Bundle: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.1/amazing-v1.4.1.aab`
-- Checksums: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.1/SHA256SUMS`
-- Release notes: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.1/RELEASE_NOTES.md`
+- App Bundle: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.2/amazing-v1.4.2.aab`
+- Checksums: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.2/SHA256SUMS`
+- Release notes: `https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.2/RELEASE_NOTES.md`
 
 `https://github.com/hdlopesrocha/amazing-vr/releases/latest/download/amazing-latest.apk` always resolves to the newest published `amazing-latest.apk` asset.
 
@@ -77,19 +66,18 @@ lake landscape instead of the previous muddy blobs and cropped filmstrip:
 
 ## Verification performed for this release
 
-- `./scripts/build_shaders.sh` rebuilt all 28 SPIR-V binaries with the new Parallax Zome shader.
-- `./scripts/publish_release.sh` → `assembleRelease` + `bundleRelease` succeeded; `apksigner verify --verbose --print-certs` → Verifies (v2); `zipalign -c 4` → OK; manifest not debuggable; version 1.4.1 (9); SDK 28/35.
-- `aapt dump badging` confirms package `com.amazingvr.app`, label `Amazing`, versionName `1.4.1`, versionCode `9`, native ABIs `arm64-v8a` + `x86_64`; `aapt dump permissions` lists only optional `android.permission.RECORD_AUDIO`.
-- Emulator runtime verification (Android 15 x86_64, SwiftShader Vulkan 1.3, 2400×1080): signed release installed; effect 14 selected and verified in flat mode (clean capture with UI hidden) and stereo VR (lens-warped per-eye view); filmstrip shows 8 rounded cards with the active frame following the pointer; layered parallax (islands/rosette/leaves/filmstrip views) rendered without shader errors.
-- Updated `docs/screenshots/14_parallax_zome_clean.png`, `docs/screenshots/hd/15_parallax_zome.png` and `docs/screenshots/web/screens/15_parallax_zome.webp` with the new capture.
-- `SHA256SUMS` entries for `amazing-v1.4.1.apk` and `amazing-latest.apk` match; both files are byte-identical.
+- `./scripts/build_shaders.sh` rebuilt the SPIR-V shaders; `postFlat.frag.spv` contains the per-eye optical-centre shift and the other shader binaries are unchanged in behaviour.
+- `./scripts/publish_release.sh` → `assembleRelease` + `bundleRelease` succeeded; `apksigner verify --verbose --print-certs` → Verifies (v2); `zipalign -c 4` → OK; manifest not debuggable; version 1.4.2 (10); SDK 28/35.
+- `aapt dump badging` confirms package `com.amazingvr.app`, label `Amazing`, versionName `1.4.2`, versionCode `10`, native ABIs `arm64-v8a` + `x86_64`; `aapt dump permissions` lists only optional `android.permission.RECORD_AUDIO`.
+- Emulator runtime verification (Android 15 x86_64, SwiftShader Vulkan 1.3, 2400×1080 @ 420 dpi): signed release installed; stereo VR eye images now shift inward by ~87 px to align with the 62 mm viewer lens spacing; stereo scene and 3D menu panel remain fusible and the VR menu gaze/touch transform follows the same offset.
+- `SHA256SUMS` entries for `amazing-v1.4.2.apk` and `amazing-latest.apk` match; both files are byte-identical.
 
 ## Install
 
 ```bash
-curl -L -o amazing-v1.4.1.apk \
-  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.1/amazing-v1.4.1.apk
-adb install -r amazing-v1.4.1.apk
+curl -L -o amazing-v1.4.2.apk \
+  https://github.com/hdlopesrocha/amazing-vr/releases/download/v1.4.2/amazing-v1.4.2.apk
+adb install -r amazing-v1.4.2.apk
 adb shell am start -n com.amazingvr.app/.MainActivity
 ```
 
@@ -99,8 +87,8 @@ Or open the showcase at https://hdlopesrocha.github.io/amazing-vr/ and tap **Dow
 
 ```bash
 ./scripts/build_shaders.sh        # only if GLSL in shaders/ changed
-./scripts/publish_release.sh      # builds, verifies signature/zipalign/debuggable, stages amazing-v1.4.1.apk, amazing-latest.apk, amazing-v1.4.1.aab, SHA256SUMS
-git add releases && git commit -m "release: v1.4.1" && git tag v1.4.1 && git push origin master --tags
+./scripts/publish_release.sh      # builds, verifies signature/zipalign/debuggable, stages amazing-v1.4.2.apk, amazing-latest.apk, amazing-v1.4.2.aab, SHA256SUMS
+git add releases && git commit -m "release: v1.4.2" && git tag v1.4.2 && git push origin master --tags
 ```
 
 Pushing the tag triggers the **Release APK** workflow, which creates/updates the GitHub Release and uploads the assets. Pushing the source (or running the **Deploy Vue showcase** workflow) updates the `gh-pages` branch and GitHub Pages.

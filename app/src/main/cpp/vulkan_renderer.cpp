@@ -35,7 +35,8 @@ constexpr float kNear = 0.05f;
 constexpr float kFar = 100.0f;
 constexpr float kFlatFovY = 64.0f * kPi / 180.0f;
 constexpr float kVrFovY = 84.0f * kPi / 180.0f;
-constexpr float kIpd = 0.064f;
+constexpr float kIpd = 0.064f;       // stereo camera eye separation (metres)
+constexpr float kLensIpd = 0.062f;   // nominal viewer lens separation for display alignment
 constexpr float kStageDepth = 2.65f;
 constexpr int kNumPalettes = 12;
 constexpr int kMenuW = 800, kMenuH = 720; // Android-painted 3D menu texture size
@@ -91,7 +92,7 @@ struct alignas(16) Ubo {
     Vec4 menuRight;    // xyz = menu right axis, w = half height
     Vec4 menuUp;       // xyz = menu up axis, w = visible flag
     Vec4 menuNormal;   // xyz = panel normal pointing at the viewer, w = opacity
-    Vec4 menuMisc;     // x = projection aspect, y = tan(fovY/2), z,w = unused
+    Vec4 menuMisc;     // x = projection aspect, y = tan(fovY/2), z = unused, w = VR eye optical-centre shift
     Vec4 audio;        // x = bass, y = mid, z = high, w = level (curved)
     Vec4 audio2;       // x = audio beat, y = live audio active, z,w = unused
 };
@@ -398,6 +399,7 @@ struct VulkanRenderer::Impl {
     bool softwareGpu = false;
     int cubeSize = 192;
     uint32_t swapWantedW = 0, swapWantedH = 0;
+    std::atomic<float> displayDpi{0.0f};
 
     // ---- state / threading
     SharedState st;
@@ -436,6 +438,7 @@ struct VulkanRenderer::Impl {
         Vec3 camRight{1, 0, 0}, camUp{0, 1, 0}, camFwd{0, 0, -1};
         Vec3 center{0, 0, -kMenuDistance}, right{1, 0, 0}, up{0, 1, 0}, normal{0, 0, 1};
         float halfW = 1.7f, halfH = 1.53f;
+        float eyeShift = 0.0f;
     };
     std::mutex menuStateMutex;
     bool menuReqVisible = false, menuReqRecenter = false;
@@ -1870,6 +1873,20 @@ struct VulkanRenderer::Impl {
         st.beatPulse = clampf(0.14f + 0.86f * std::max(clamp01(in[4]), st.audioBass * 0.80f), 0.0f, 1.0f);
     }
 
+    // ---- VR optical alignment ----
+    // Each eye's image must be centred on the viewer lens, which sits at +/- IPD/2 from the
+    // screen centre. On most phones the screen half centres are much farther apart than the
+    // lenses, which would make the two eye images diverge and prevent binocular fusion.
+    // Return the inward shift (fraction of one eye half-width) needed to align the optical
+    // centre of each eye with the lens; 0 when physical display dimensions are unknown.
+    float computeEyeCenterShift() const {
+        float dpi = displayDpi.load(std::memory_order_relaxed);
+        if (!(dpi > 60.0f) || dpi > 1200.0f || extent.width == 0) return 0.0f;
+        float ipdPx = kLensIpd * 39.3700787f * dpi; // metres -> inches -> pixels
+        float shift = 0.5f - ipdPx / static_cast<float>(extent.width);
+        return clampf(shift, -0.15f, 0.15f);
+    }
+
     // ---- world-space 3D menu panel ----
     void anchorMenuPose() {
         Vec3 fwd = normalize(st.baseCam.fwd);
@@ -1922,6 +1939,7 @@ struct VulkanRenderer::Impl {
         ps.camRight = c.right; ps.camUp = c.up; ps.camFwd = c.fwd;
         ps.center = st.menuCenter; ps.right = st.menuRight; ps.up = st.menuUp; ps.normal = st.menuNormal;
         ps.halfW = st.menuHalfW; ps.halfH = st.menuHalfH;
+        ps.eyeShift = computeEyeCenterShift();
 
         float hit[4] = {0, 0, 0, 0};
         if (ps.valid) {
@@ -1966,6 +1984,8 @@ struct VulkanRenderer::Impl {
             float eye = sx < 0.5f ? 0.0f : 1.0f;
             float localX = clampf((sx - eye * 0.5f) * 2.0f, 0.0f, 1.0f);
             float localY = clampf(sy, 0.0f, 1.0f);
+            // Undo the per-eye optical-centre shift applied in post.frag before the lens warp.
+            localX = clampf(localX + (eye < 0.5f ? -ps.eyeShift : ps.eyeShift), 0.0f, 1.0f);
             float k = ps.lensK;
             float cx = (localX - 0.5f) * 2.0f * engineAspect;
             float cy = (localY - 0.5f) * 2.0f;
@@ -2294,7 +2314,7 @@ struct VulkanRenderer::Impl {
         p.menuRight = Vec4(st.menuRight.x, st.menuRight.y, st.menuRight.z, st.menuHalfH);
         p.menuUp = Vec4(st.menuUp.x, st.menuUp.y, st.menuUp.z, menuActive ? 1.0f : 0.0f);
         p.menuNormal = Vec4(st.menuNormal.x, st.menuNormal.y, st.menuNormal.z, 1.0f);
-        p.menuMisc = Vec4(menuAspect, menuTanHalf, vr ? 1.0f : 0.0f, 0.0f);
+        p.menuMisc = Vec4(menuAspect, menuTanHalf, vr ? 1.0f : 0.0f, vr ? computeEyeCenterShift() : 0.0f);
         (void)cubeMode;
         return p;
     }
@@ -3027,6 +3047,14 @@ void VulkanRenderer::setAudio(const float* audio, int n) {
     for (int i = 0; i < 5; ++i) impl_->audioIn[i] = (audio && i < n) ? audio[i] : 0.0f;
     impl_->audioStamp = std::chrono::duration<double>(
             std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+void VulkanRenderer::setDisplayMetrics(float xdpi, float ydpi) {
+    if (!impl_) return;
+    float x = (std::isfinite(xdpi) && xdpi > 0.0f) ? xdpi : 0.0f;
+    float y = (std::isfinite(ydpi) && ydpi > 0.0f) ? ydpi : 0.0f;
+    float dpi = (x > 0.0f && y > 0.0f) ? 0.5f * (x + y) : std::max(x, y);
+    impl_->displayDpi.store(dpi, std::memory_order_relaxed);
 }
 
 void VulkanRenderer::setPointer(float x, float y, float dx, float dy, int action) {

@@ -23,6 +23,7 @@ public final class NativeBridge {
     public static native void setParams(float[] params);
     public static native void setSensors(float[] rotMatrix, float[] gyro, float[] accel, float[] linear);
     public static native void setAudio(float[] audio); // {level, bass, mid, treble, beat}
+    public static native void setDisplayMetrics(float xdpi, float ydpi);
     public static native void setPointer(float x, float y, float dx, float dy, int action);
     public static native void resetView();
     public static native void resetCamera();

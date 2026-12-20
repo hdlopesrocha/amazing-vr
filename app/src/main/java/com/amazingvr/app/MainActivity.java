@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.OpenableColumns;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
@@ -92,6 +93,9 @@ public final class MainActivity extends Activity implements VulkanView.Listener 
                 NativeBridge.setSensors(rot, gyro, accel, linear));
         if (sceneMenu != null) sceneMenu.setGazeAvailable(sensors.hasRotationSensor());
 
+        // Pass the physical display DPI so VR can align each eye's optical centre with the
+        // viewer lenses instead of the (usually much wider) screen half centres.
+        pushDisplayMetrics();
         // Push defaults as soon as the renderer may already exist.
         applyParams();
         NativeBridge.setEffect(effectIndex);
@@ -141,6 +145,7 @@ public final class MainActivity extends Activity implements VulkanView.Listener 
         if (vulkanView != null) vulkanView.setPaused(false);
         if (sensors != null) sensors.start();
         if (overlay != null) { overlay.startHud(); overlay.refreshAll(); }
+        pushDisplayMetrics();
         applyParams();
         NativeBridge.setEffect(effectIndex);
         NativeBridge.setOutputMode(outputMode);
@@ -185,6 +190,7 @@ public final class MainActivity extends Activity implements VulkanView.Listener 
     public void onVulkanSurfaceChanged(boolean ready, int width, int height) {
         Log.i(TAG, "vulkan surface ready=" + ready + " " + width + "x" + height);
         if (ready) {
+            pushDisplayMetrics();
             applyParams();
             NativeBridge.setEffect(effectIndex);
             NativeBridge.setOutputMode(outputMode);
@@ -359,6 +365,11 @@ public final class MainActivity extends Activity implements VulkanView.Listener 
 
     public void applyParams() {
         NativeBridge.setParams(params);
+    }
+
+    private void pushDisplayMetrics() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        if (dm != null) NativeBridge.setDisplayMetrics(dm.xdpi, dm.ydpi);
     }
 
     public void resetView() {

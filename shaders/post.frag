@@ -26,7 +26,7 @@ layout(set = 0, binding = 0, std140) uniform PostUBO {
     vec4 menuRight;   // xyz = menu right axis, w = half height
     vec4 menuUp;      // xyz = menu up axis, w = visible flag
     vec4 menuNormal;  // xyz = panel normal pointing at the viewer, w = opacity
-    vec4 menuMisc;    // x = projection aspect, y = tan(fovY/2), z,w = unused
+    vec4 menuMisc;    // x = projection aspect, y = tan(fovY/2), z = unused, w = VR eye optical-centre shift
     vec4 audio;       // x = bass, y = mid, z = high, w = level
     vec4 audio2;      // x = audio beat envelope, y = active, z,w = unused
 } p;
@@ -339,14 +339,20 @@ void main() {
         // ============================ VR STEREO ===========================
         float eye = vUv.x < 0.5 ? 0.0 : 1.0;
         vec2 local = vec2(clamp((vUv.x - eye * 0.5) * 2.0, 0.0, 1.0), vUv.y);
+        // Shift each eye's optical centre inward onto the viewer lens (IPD/2 from screen
+        // centre) rather than the physical half-screen centre. Without this, wide phones
+        // put the stereo images farther apart than the lenses and the eyes cannot fuse them.
+        float eyeShift = p.menuMisc.w;
+        float lensLocalX = local.x + (eye < 0.5 ? -eyeShift : eyeShift);
+        vec2 eyeLocal = vec2(clamp(lensLocalX, 0.0, 1.0), local.y);
         float eyeAspect = p.fx2.z;
         float k = p.fx2.w;
         vec2 gUV;
-        vec3 col = vrScene(local, eye, eyeAspect, k, gUV);
+        vec3 col = vrScene(eyeLocal, eye, eyeAspect, k, gUV);
         vec3 bloom = sampleBloom(gUV);
         vec2 depthUV = gUV;
         if (useMirror) {
-            vec2 m = foldUV(local, mCounts, mOff);
+            vec2 m = foldUV(eyeLocal, mCounts, mOff);
             vec2 gmUV;
             vec3 cm = vrScene(m, eye, eyeAspect, k, gmUV);
             vec3 bm = sampleBloom(gmUV);
@@ -357,7 +363,7 @@ void main() {
         col += bloom * bloomInt * 0.42;
         // Per-eye lens vignette, then the world-space 3D menu panel sampled through the
         // pre-distorted eye ray (gUV) so it lines up with the stereo scene.
-        vec3 finalCol = finish(col, local, local + vec2(eye * 0.37, 0.0));
+        vec3 finalCol = finish(col, eyeLocal, local + vec2(eye * 0.37, 0.0));
         finalCol = overlayMenu(finalCol, gUV, true, eye);
         outColor = vec4(finalCol, 1.0);
     }
